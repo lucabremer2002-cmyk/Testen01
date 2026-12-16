@@ -81,3 +81,8 @@ game.js      Spiellogik und Rendering auf dem Canvas
   CNC-Drehmaschine) und Fräsen, 18 Aufträgen bis zur Gesellenprüfung und echter
   Zerspanungsphysik einschließlich Überlast. Details in
   [`zerspanung/README.md`](zerspanung/README.md).
+* [`schach/`](schach/) – **Funkenschach**, Schach mit Wumms: 3D-Brett mit
+  splitternden Figuren, Blitzbögen bei Schach, Zeitlupe und Feuerwerk beim Matt,
+  sechs KI-Gegner mit Sprüchen, Modus zu zweit, Showkampf mit Kommentator,
+  Zugbewertung (`!!` bis `??`), 32 Erfolge und vier Arenen. Details in
+  [`schach/README.md`](schach/README.md).

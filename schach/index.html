@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Funkenschach</title>
+  <meta name="description" content="Schach mit Wumms: 3D-Brett, Funken, Splitter, Zeitlupe und sechs Gegner mit Persönlichkeit.">
+  <meta name="theme-color" content="#060818">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="hintergrund" aria-hidden="true"></canvas>
+
+  <div id="app">
+    <header id="kopf">
+      <button id="btn-logo" class="logo" title="Hauptmenü"><span class="logo-figur">♞</span>Funken<b>schach</b></button>
+      <div id="eroeffnung" class="eroeffnung" aria-live="polite"></div>
+      <nav class="kopf-knoepfe">
+        <button id="btn-ton" class="rund" title="Ton an/aus (M)" aria-label="Ton an oder aus">🔊</button>
+        <button id="btn-erfolge" class="rund" title="Erfolge" aria-label="Erfolge">🏆</button>
+        <button id="btn-einstellungen" class="rund" title="Einstellungen" aria-label="Einstellungen">⚙️</button>
+        <button id="btn-menue" class="rund" title="Menü (Esc)" aria-label="Menü">☰</button>
+      </nav>
+    </header>
+
+    <main id="buehne">
+      <div id="karte-oben" class="karte spieler-karte oben">
+        <div class="avatar"></div>
+        <div class="karten-info">
+          <div class="karten-name"></div>
+          <div class="karten-unter"></div>
+          <div class="geschlagen"></div>
+        </div>
+        <div class="uhr" hidden></div>
+        <div class="denkt" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="sprechblase" role="status" aria-live="polite"></div>
+      </div>
+
+      <div id="brett-bereich">
+        <div id="balken" class="balken" title="Bewertung der Stellung">
+          <div class="balken-weiss"></div>
+          <span class="balken-wert"></span>
+        </div>
+        <div id="brett-huelle">
+          <canvas id="brett" aria-label="Schachbrett" tabindex="0"></canvas>
+          <div id="schwebend" aria-hidden="true"></div>
+          <div id="callouts" aria-live="assertive"></div>
+          <div id="umwandlung" class="umwandlung" hidden>
+            <div class="umwandlung-titel">Umwandeln in …</div>
+            <div class="umwandlung-wahl"></div>
+          </div>
+          <div id="ansicht-hinweis" class="ansicht-hinweis" hidden>Ansicht der Partie · <button id="btn-live">Zurück zur Stellung ▶▶</button></div>
+        </div>
+      </div>
+
+      <div id="karte-unten" class="karte spieler-karte unten">
+        <div class="avatar"></div>
+        <div class="karten-info">
+          <div class="karten-name"></div>
+          <div class="karten-unter"></div>
+          <div class="geschlagen"></div>
+        </div>
+        <div class="uhr" hidden></div>
+        <div class="denkt" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="sprechblase" role="status" aria-live="polite"></div>
+      </div>
+
+      <section id="spalte-rechts">
+        <div class="karte zuege-karte">
+          <div class="zuege-kopf">
+            <span>Züge</span>
+            <span id="genauigkeit" class="genauigkeit" title="Genauigkeit laut Analyse"></span>
+          </div>
+          <ol id="zugliste" class="zugliste"></ol>
+          <div class="navigation">
+            <button id="nav-anfang" title="Zum Anfang (Pos1)" aria-label="Zum Anfang">⏮</button>
+            <button id="nav-zurueck" title="Einen Zug zurück (Bild auf)" aria-label="Einen Zug zurück">◀</button>
+            <button id="nav-vor" title="Einen Zug vor (Bild ab)" aria-label="Einen Zug vor">▶</button>
+            <button id="nav-ende" title="Zur aktuellen Stellung (Ende)" aria-label="Zur aktuellen Stellung">⏭</button>
+          </div>
+        </div>
+        <div class="steuerung">
+          <button id="btn-hinweis" title="Tipp anzeigen (H)">💡<span>Tipp</span></button>
+          <button id="btn-zurueck" title="Zug zurücknehmen (U)">↶<span>Zurück</span></button>
+          <button id="btn-drehen" title="Brett drehen (F)">⟲<span>Drehen</span></button>
+          <button id="btn-ansicht" title="3D/2D umschalten (V)">🎥<span>2D</span></button>
+          <button id="btn-remis" title="Remis anbieten">½<span>Remis</span></button>
+          <button id="btn-aufgeben" title="Aufgeben">🏳️<span>Aufgeben</span></button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <!-- Hauptmenü -->
+  <div id="menue" class="ebene" role="dialog" aria-modal="true" aria-labelledby="menue-titel">
+    <div class="ebene-karte menue-karte">
+      <h1 id="menue-titel" class="titel"><span class="titel-funken">Funken</span><span class="titel-schach">schach</span></h1>
+      <p class="slogan">Schach mit Wumms – Funken, Splitter, Zeitlupe und Feuerwerk inklusive.</p>
+
+      <div class="tabs" role="tablist">
+        <button role="tab" data-modus="ki">🤖 Gegen KI</button>
+        <button role="tab" data-modus="zwei">👥 Zu zweit</button>
+        <button role="tab" data-modus="show">🍿 Showkampf</button>
+      </div>
+
+      <div class="modus-inhalt" data-fuer="ki">
+        <div id="gegner-raster" class="gegner-raster"></div>
+        <div class="option-zeile">
+          <span class="option-name">Deine Farbe</span>
+          <div class="segment" id="seg-farbe">
+            <button data-wert="weiss">♔ Weiß</button>
+            <button data-wert="zufall">🎲 Zufall</button>
+            <button data-wert="schwarz">♚ Schwarz</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modus-inhalt" data-fuer="zwei">
+        <p class="modus-text">Zwei Spieler an einem Gerät. Das Brett dreht sich nach jedem Zug zur Seite, die am Zug ist. Kommentator Kalle 🎤 ist live dabei!</p>
+      </div>
+
+      <div class="modus-inhalt" data-fuer="show">
+        <p class="modus-text">Lehn dich zurück: Zwei KI-Gegner kämpfen gegeneinander, Kalle 🎤 kommentiert.</p>
+        <div class="show-wahl">
+          <label>Weiß <select id="show-weiss"></select></label>
+          <span class="vs">VS</span>
+          <label>Schwarz <select id="show-schwarz"></select></label>
+        </div>
+      </div>
+
+      <div class="option-zeile" id="zeile-uhr">
+        <span class="option-name">Bedenkzeit</span>
+        <div class="segment" id="seg-uhr">
+          <button data-wert="ohne">∞ Ohne</button>
+          <button data-wert="3+2">3 + 2</button>
+          <button data-wert="5+0">5 + 0</button>
+          <button data-wert="10+5">10 + 5</button>
+        </div>
+      </div>
+
+      <div class="option-zeile">
+        <span class="option-name">Arena</span>
+        <div class="segment" id="seg-thema"></div>
+      </div>
+
+      <button id="btn-start" class="gross-knopf">Los geht’s!</button>
+
+      <div class="menue-fuss">
+        <button id="menue-weiter" hidden>▶ Partie fortsetzen</button>
+        <button id="menue-erfolge">🏆 Erfolge <b id="erfolge-zahl"></b></button>
+        <button id="menue-einstellungen">⚙️ Einstellungen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Spielende -->
+  <div id="ende" class="ebene" role="dialog" aria-modal="true" aria-labelledby="ende-titel">
+    <div class="ebene-karte ende-karte">
+      <div class="ende-symbol"></div>
+      <h2 id="ende-titel" class="ende-titel"></h2>
+      <p class="ende-grund"></p>
+      <div class="ende-zitat"><span class="avatar"></span><q></q></div>
+      <div class="ende-werte"></div>
+      <div class="ende-erfolge"></div>
+      <div class="ende-knoepfe">
+        <button id="btn-revanche" class="gross-knopf">Revanche</button>
+        <button id="btn-ansehen">🔍 Partie ansehen</button>
+        <button id="btn-pgn">📋 PGN kopieren</button>
+        <button id="btn-zum-menue">☰ Menü</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Einstellungen -->
+  <div id="dlg-einstellungen" class="ebene" role="dialog" aria-modal="true" aria-labelledby="einst-titel">
+    <div class="ebene-karte dialog-karte">
+      <button class="schliessen" data-schliesst aria-label="Schließen">✕</button>
+      <h2 id="einst-titel">Einstellungen</h2>
+      <div class="einstellungen">
+        <div class="option-zeile"><span class="option-name">Arena</span><div class="segment" id="einst-thema"></div></div>
+        <div class="option-zeile"><span class="option-name">Ansicht</span>
+          <div class="segment" id="einst-ansicht"><button data-wert="3d">🎥 3D</button><button data-wert="2d">▦ 2D</button></div></div>
+        <div class="option-zeile"><span class="option-name">Effekte</span>
+          <div class="segment" id="einst-effekte"><button data-wert="dezent">Dezent</button><button data-wert="normal">Normal</button><button data-wert="episch">Episch 🔥</button></div></div>
+        <label class="schalter"><input type="checkbox" id="einst-wackeln"><span>Kamerawackeln</span></label>
+        <label class="schalter"><input type="checkbox" id="einst-ton"><span>Soundeffekte</span></label>
+        <label class="schalter"><input type="checkbox" id="einst-musik"><span>Hintergrundmusik</span></label>
+        <label class="schalter"><input type="checkbox" id="einst-balken"><span>Bewertungsbalken</span></label>
+        <label class="schalter"><input type="checkbox" id="einst-bewertung"><span>Zugbewertung (!!, ?, ??)</span></label>
+        <label class="schalter"><input type="checkbox" id="einst-koordinaten"><span>Koordinaten</span></label>
+        <label class="schalter"><input type="checkbox" id="einst-autodrehen"><span>Brett drehen bei „Zu zweit“</span></label>
+      </div>
+      <details class="tasten">
+        <summary>Tastenkürzel</summary>
+        <dl>
+          <dt>Pfeiltasten + Enter</dt><dd>Figur wählen und ziehen</dd>
+          <dt>Esc</dt><dd>Auswahl aufheben / Menü</dd>
+          <dt>U oder Rücktaste</dt><dd>Zug zurücknehmen</dd>
+          <dt>H</dt><dd>Tipp</dd>
+          <dt>F</dt><dd>Brett drehen</dd>
+          <dt>V</dt><dd>3D/2D</dd>
+          <dt>M</dt><dd>Ton an/aus</dd>
+          <dt>N</dt><dd>Menü</dd>
+          <dt>Bild auf/ab, Pos1, Ende</dt><dd>Partie durchblättern</dd>
+        </dl>
+      </details>
+      <button id="btn-reset" class="klein-knopf">Fortschritt zurücksetzen</button>
+    </div>
+  </div>
+
+  <!-- Erfolge -->
+  <div id="dlg-erfolge" class="ebene" role="dialog" aria-modal="true" aria-labelledby="erfolge-titel">
+    <div class="ebene-karte dialog-karte breit">
+      <button class="schliessen" data-schliesst aria-label="Schließen">✕</button>
+      <h2 id="erfolge-titel">Erfolge</h2>
+      <div id="statistik" class="statistik"></div>
+      <div id="erfolge-raster" class="erfolge-raster"></div>
+    </div>
+  </div>
+
+  <!-- Rückfrage -->
+  <div id="dlg-frage" class="ebene" role="alertdialog" aria-modal="true" aria-labelledby="frage-text">
+    <div class="ebene-karte dialog-karte schmal">
+      <p id="frage-text"></p>
+      <div class="frage-knoepfe"><button id="frage-ja" class="gross-knopf">Ja</button><button id="frage-nein">Abbrechen</button></div>
+    </div>
+  </div>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <noscript><p class="noscript">Funkenschach braucht JavaScript.</p></noscript>
+
+  <script src="js/kern.js"></script>
+  <script src="js/eroeffnungen.js"></script>
+  <script src="js/themen.js"></script>
+  <script src="js/figuren.js"></script>
+  <script src="js/grafik.js"></script>
+  <script src="js/effekte.js"></script>
+  <script src="js/hintergrund.js"></script>
+  <script src="js/klang.js"></script>
+  <script src="js/ki.js"></script>
+  <script src="js/charaktere.js"></script>
+  <script src="js/erfolge.js"></script>
+  <script src="js/oberflaeche.js"></script>
+  <script src="js/spiel.js"></script>
+</body>
+</html>
