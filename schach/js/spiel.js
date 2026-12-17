@@ -1308,6 +1308,12 @@
   }
 
   function neuePartie(k) {
+    partieVorbereiten(k);
+    intro();
+  }
+
+  // Zustand für eine neue Partie herstellen (ohne Intro); farbeFest überschreibt „Zufall“
+  function partieVorbereiten(k, farbeFest) {
     k = k || S.konfig || konfigAusEinstellungen();
     S.konfig = k;
     S.gen++;
@@ -1323,7 +1329,8 @@
     S.gegner = null;
     if (k.modus === 'ki') {
       S.gegner = C.nachId(k.gegner);
-      S.spielerFarbe = k.farbe === 'schwarz' ? SCHWARZ : (k.farbe === 'weiss' ? WEISS : (Math.random() < 0.5 ? WEISS : SCHWARZ));
+      S.spielerFarbe = farbeFest === WEISS || farbeFest === SCHWARZ ? farbeFest :
+        (k.farbe === 'schwarz' ? SCHWARZ : (k.farbe === 'weiss' ? WEISS : (Math.random() < 0.5 ? WEISS : SCHWARZ)));
       S.mensch = [S.spielerFarbe === WEISS, S.spielerFarbe === SCHWARZ];
       S.unten = S.spielerFarbe;
     } else if (k.modus === 'zwei') {
@@ -1347,7 +1354,67 @@
     markierungenLeeren();
     G.abzeichen(-1);
     $('eroeffnung').textContent = '';
-    intro();
+  }
+
+  // ------------------------------------------------------------ Partie über ein Neuladen retten
+
+  // Schlanker JSON-Zustand der laufenden Partie (z. B. für die Aktualisierung als Webseite)
+  function momentaufnahme() {
+    if (!S.konfig || S.phase !== 'spiel' || S.ende) { return {}; }
+    return {
+      partie: {
+        konfig: S.konfig, spielerFarbe: S.spielerFarbe,
+        zuege: S.zuege.map(function (z) { return z.uci; }),
+        uhr: S.uhr ? S.uhr.rest.slice() : null,
+        stat: S.stat
+      }
+    };
+  }
+
+  // Partie stumm nachspielen und dort weitermachen, wo sie war
+  function wiederherstellen(d) {
+    var p = d && d.partie;
+    if (!p || !p.konfig || !Array.isArray(p.zuege) || ['ki', 'zwei', 'show'].indexOf(p.konfig.modus) < 0) { return false; }
+    partieVorbereiten(p.konfig, p.spielerFarbe);
+    for (var i = 0; i < p.zuege.length; i++) {
+      var m = K.zugAusUci(String(p.zuege[i]));
+      if (!m) { break; }
+      var info = K.zugInfo(m), farbe = K.seite(), liste = uciListe(), uci = K.uci(m);
+      var z = {
+        m: m, uci: uci, san: K.san(m, true), sanEn: K.san(m, false), farbe: farbe, info: info,
+        buch: FS.eroeffnungen.istBuchzug(liste, uci), klasse: null, genauigkeit: null, neu: false
+      };
+      if (!K.zieh(m)) { break; }
+      z.opferung = istOpfer(info, farbe);
+      var st = K.status();
+      z.schach = st.schach;
+      z.schachVon = st.schach ? K.angreiferAuf(K.koenigsfeld(farbe ^ 1), farbe) : [];
+      z.gabel = [];
+      if (info.schlag) { S.combo[farbe]++; } else { S.combo[farbe] = 0; }
+      z.combo = S.combo[farbe];
+      S.zuege.push(z);
+      if (st.ende) { break; }
+    }
+    if (S.uhr && Array.isArray(p.uhr) && p.uhr.length === 2) { S.uhr.rest = [Math.max(0, +p.uhr[0] || 0), Math.max(0, +p.uhr[1] || 0)]; }
+    if (p.stat && typeof p.stat === 'object') {
+      Object.keys(S.stat).forEach(function (n) { if (p.stat[n] !== undefined) { S.stat[n] = p.stat[n]; } });
+    }
+    if (S.modus === 'zwei' && einst.autoDrehen) { S.unten = K.seite(); }
+    G.setzeStellung(K.figur);
+    var letzter = S.zuege[S.zuege.length - 1];
+    G.markierung.letzter = letzter ? [letzter.info.von, letzter.info.nach] : null;
+    G.markierung.schach = K.imSchach() ? K.koenigsfeld(K.seite()) : -1;
+    G.kameraZu({ dist: G.DIST, zx: 0, zy: 0, zz: 0 }, 0);
+    G.blickVon(S.unten, 0);
+    G.orbit(S.modus === 'show' ? 0.035 : 0);
+    S.phase = 'spiel';
+    eroeffnungAnzeigen();
+    aktualisiereAnzeige();
+    analyseAnstossen();
+    var ende = K.status();
+    if (ende.ende) { partieEnde({ sieger: ende.grund === 'matt' ? K.seite() ^ 1 : -1, grund: ende.grund }); }
+    else { naechsterZug(); }
+    return true;
   }
 
   function intro() {
@@ -1675,7 +1742,7 @@
 
   // ------------------------------------------------------------ Start
 
-  function start() {
+  function start(daten) {
     G = FS.grafik; E = FS.effekte; U = FS.ui; K = FS.kern; KL = FS.klang; C = FS.charaktere; H = FS.hintergrund;
     KA = FS.baueKern({ ttBits: 10 });
     START = K.START_FEN;
@@ -1696,12 +1763,21 @@
     attractStart();
     oeffneMenue();
     aktualisiereAnzeige();
+    try { wiederherstellen(daten); } catch (f) { protokoll(f); zumMenue(); }
   }
 
   FS.spiel = {
     zustand: S, neuePartie: neuePartie, zieh: function (uci) { var m = K.zugAusUci(uci); if (m) { zieh(m, {}); } return !!m; },
-    pgn: pgn
+    pgn: pgn,
+    momentaufnahme: momentaufnahme,
+    wiederherstellen: wiederherstellen
   };
 
-  if (doc.readyState === 'loading') { doc.addEventListener('DOMContentLoaded', start); } else { start(); }
+  // Als veröffentlichte Webseite bleibt eine laufende Partie über Aktualisierungen erhalten
+  function hochfahren() {
+    var hot = root.claude && root.claude.hot;
+    if (hot && typeof hot.snapshot === 'function') { hot.snapshot(momentaufnahme); }
+    if (hot && typeof hot.ready === 'function') { hot.ready(start); } else { start((hot && hot.data) || {}); }
+  }
+  if (doc.readyState === 'loading') { doc.addEventListener('DOMContentLoaded', hochfahren); } else { hochfahren(); }
 })(typeof window !== 'undefined' ? window : globalThis);

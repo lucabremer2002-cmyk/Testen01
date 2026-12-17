@@ -45,6 +45,38 @@ test('Engine-Quelltext läuft eigenständig (Voraussetzung für den Blob-Worker)
   assert.deepStrictEqual(Object.keys(sandkasten), [], 'keine globalen Variablen angelegt');
 });
 
+test('Worker-Datei lädt Engine und Rechenfunktion nach und antwortet', function () {
+  var fs = require('node:fs'), pfad = require('node:path');
+  var gesendet = [];
+  var ctx = { location: { search: '?tt=12' }, postMessage: function (m) { gesendet.push(m); } };
+  ctx.self = ctx;
+  ctx.importScripts = function () {
+    Array.prototype.forEach.call(arguments, function (datei) {
+      vm.runInContext(fs.readFileSync(pfad.join(__dirname, '..', 'js', datei), 'utf8'), ctx, { filename: datei });
+    });
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(pfad.join(__dirname, '..', 'js', 'ki-worker.js'), 'utf8'), ctx, { filename: 'ki-worker.js' });
+  assert.strictEqual(gesendet.length, 1);
+  assert.strictEqual(gesendet[0].bereit, true, 'meldet sich nach dem Laden');
+  ctx.onmessage({ data: { id: 3, fen: K.START_FEN, zuege: ['e2e4'], opt: { tiefe: 3 } } });
+  assert.strictEqual(gesendet[1].id, 3);
+  assert.ok(istLegal(K.START_FEN, ['e2e4'], gesendet[1].zug), gesendet[1].zug + ' ist legal');
+  ctx.onmessage({ data: { art: 'leeren' } });
+  assert.strictEqual(gesendet.length, 2, 'Leeren beantwortet nichts');
+});
+
+test('Abbrechen im Hauptthread beantwortet offene Anfragen mit null', async function () {
+  var r = new FS.ki.Rechner(12, 30, 0);
+  var p1 = r.frage(K.START_FEN, [], { tiefe: 2 });
+  assert.ok(r.beschaeftigt());
+  r.abbrechen();
+  assert.strictEqual(await p1, null);
+  assert.ok(!r.beschaeftigt());
+  var p2 = await r.frage(K.START_FEN, ['e2e4'], { tiefe: 2 });
+  assert.ok(istLegal(K.START_FEN, ['e2e4'], p2.zug));
+});
+
 test('Ohne Web Worker rechnet die KI im Hauptthread', async function () {
   FS.ki.start();
   assert.strictEqual(FS.ki.imWorker(), false);

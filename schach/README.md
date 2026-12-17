@@ -121,10 +121,15 @@ einfach auf das Zielfeld ziehen.
   Nullzug-Pruning, Late-Move-Reductions, Killer- und History-Heuristik sowie
   Ruhesuche. Die Zuggenerierung ist per Perft gegen die bekannten
   Referenzstellungen geprüft.
-* **Web Worker**: Die Engine-Fabrik ist in sich geschlossen und wird als
-  Blob-Worker gestartet – deshalb rechnen KI und Analyse auch beim Öffnen per
-  `file://` flüssig im Hintergrund. Ohne Worker-Unterstützung wird im
-  Hauptthread gerechnet.
+* **Web Worker**: KI und Analyse rechnen im Hintergrund. Über einen Server
+  startet `js/ki-worker.js` als eigener Worker; klappt das nicht (etwa beim
+  Öffnen per `file://`), wird die in sich geschlossene Engine-Fabrik als
+  Blob-Worker gestartet. Lässt die Umgebung gar keine Worker zu (z. B. eine
+  strenge Content-Security-Policy), rechnet die KI im Hauptthread weiter – die
+  Analyse dann mit kurzer Bedenkzeit, damit die Oberfläche flüssig bleibt.
+* **Neuladen**: Läuft die Seite als Claude-Artefakt, übersteht eine laufende
+  Partie das Aktualisieren der Seite – die Züge werden aus einer
+  Momentaufnahme still nachgespielt, Uhren und Statistik inklusive.
 * **Grafik**: Canvas 2D mit eigener Kamera (Orbit, Neigung, Fahrten),
   vorgerenderten Figuren-Sprites je Thema und einem Partikelsystem für Funken,
   Glut, Rauch, Staub und Splitter.
@@ -137,8 +142,8 @@ node --test
 ```
 
 Geprüft werden unter anderem Perft-Zahlen, Notation, Partieende-Erkennung,
-Eröffnungsbuch, Mattsuche, die Worker-Tauglichkeit der Engine sowie
-Erfolge und Sprüche.
+Eröffnungsbuch, Mattsuche, die Worker-Tauglichkeit der Engine, die
+Worker-Datei, das Rechnen ohne Worker sowie Erfolge und Sprüche.
 
 ## Dateien
 
@@ -154,6 +159,7 @@ js/effekte.js         Partikel, Splitter, Blitze, Konfetti, Feuerwerk
 js/hintergrund.js     Animierte Hintergründe der Arenen
 js/klang.js           Soundeffekte und generative Musik
 js/ki.js              Anbindung der Engine über Web Worker
+js/ki-worker.js       Einstieg des Worker-Threads (lädt Engine und Rechenfunktion)
 js/charaktere.js      Gegner, Sprüche und Kommentator
 js/erfolge.js         Speicher, Einstellungen, Statistik und Erfolge
 js/oberflaeche.js     Bedienelemente, Dialoge, Meldungen
