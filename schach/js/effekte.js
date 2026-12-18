@@ -18,7 +18,9 @@
   var zeitEffekte = true;      // Hit-Stop und Zeitlupe
 
   var welt = [];               // Funken, Glut, Rauch, Staub, Späne
-  var splitterListe = [];      // Bruchstücke von Figuren
+  var splitterListe = [];      // Bruchstücke von Figuren (2D-Sprites)
+  var splitter3d = [];         // Bruchstücke der 3D-Modelle
+  var splitterId = 1;
   var boden = [];              // Ringe, Lichtflecken, Brandflecken
   var saeulen = [];            // Lichtsäulen
   var boegen = [];             // Blitzbögen
@@ -202,6 +204,20 @@
         s.vx *= 0.55; s.vz *= 0.55; s.vrot *= 0.5;
       }
     }
+    for (i = splitter3d.length - 1; i >= 0; i--) {
+      var t = splitter3d[i];
+      t.leben -= dt;
+      if (t.leben <= 0) { splitter3d.splice(i, 1); continue; }
+      t.vy -= 13 * dt;
+      t.x += t.vx * dt; t.y += t.vy * dt; t.z += t.vz * dt;
+      t.winkel += t.vwinkel * dt;
+      if (t.y < t.ruhe && Math.abs(t.x) < 4.6 && Math.abs(t.z) < 4.6) {
+        t.y = t.ruhe;
+        if (Math.abs(t.vy) > 0.7) { t.vy = -t.vy * 0.3; } else { t.vy = 0; }
+        t.vx *= 0.5; t.vz *= 0.5; t.vwinkel *= 0.45;
+      }
+      t.skala = Math.min(1, t.leben / 0.55);
+    }
     for (i = boden.length - 1; i >= 0; i--) {
       boden[i].t += dt;
       if (boden[i].t >= boden[i].dauer) { boden.splice(i, 1); }
@@ -292,8 +308,38 @@
 
   // ------------------------------------------------------------ Splitter
 
+  function zufallsAchse() {
+    var w = Math.random() * PI * 2, h = zufall(-1, 1), r = Math.sqrt(1 - h * h);
+    return [Math.cos(w) * r, h, Math.sin(w) * r];
+  }
+
+  // 3D: das Modell zerfällt in vorbereitete Schalenstücke
+  function zerbrich3D(f, impuls, staerke) {
+    var teile = FS.szene3d.splitterTeile(f.typ);
+    var masse = FS.modelle.MASSE[f.typ] || [1, 0.3];
+    var drehung = Math.random() * PI * 2, c = Math.cos(drehung), s = Math.sin(drehung);
+    teile.forEach(function (t, i) {
+      var mx = t.mitte[0], my = t.mitte[1], mz = t.mitte[2];
+      var wx = c * mx + s * mz, wz = -s * mx + c * mz;
+      var rl = Math.sqrt(wx * wx + wz * wz) || 1;
+      var v = zufall(1.4, 3.4) * (1 + (staerke || 0) * 0.06);
+      splitter3d.push({
+        id: splitterId++, typ: f.typ, farbe: f.farbe, teil: i,
+        x: f.x + wx, y: f.y + my, z: f.z + wz,
+        vx: wx / rl * v + (impuls ? impuls.x * 2.2 : 0) + zufall(-0.4, 0.4),
+        vy: zufall(2, 4.4) * (0.45 + 0.7 * my / masse[0]),
+        vz: wz / rl * v + (impuls ? impuls.z * 2.2 : 0) + zufall(-0.4, 0.4),
+        achse: zufallsAchse(), winkel: 0, vwinkel: zufall(-11, 11), drehung: drehung,
+        skala: 1, leben: zufall(1.7, 2.5), ruhe: Math.max(0.02, (t.radius || 0.1) * 0.4)
+      });
+    });
+    FS.grafik.entferne(f);
+  }
+
   function zerbrich(f, impuls, staerke) {
-    var G = FS.grafik, sp = FS.figuren.sprite(f.typ, f.farbe, G.thema());
+    var G = FS.grafik;
+    if (G.gl && G.gl() && FS.szene3d && FS.szene3d.aktiv()) { zerbrich3D(f, impuls, staerke); return; }
+    var sp = FS.figuren.sprite(f.typ, f.farbe, G.thema());
     var r = G.figurRechteck(f);
     var n = Math.round(clamp(9 * Math.sqrt(stufe) + (staerke || 0) * 2, 5, 18));
     var stuecke = FS.figuren.splitter(sp, f.typ, n);
@@ -671,7 +717,7 @@
   }
 
   function zurueckSetzen() {
-    welt.length = 0; splitterListe.length = 0; boden.length = 0; saeulen.length = 0; boegen.length = 0;
+    welt.length = 0; splitterListe.length = 0; splitter3d.length = 0; boden.length = 0; saeulen.length = 0; boegen.length = 0;
     schirm.length = 0; raketen.length = 0;
     feuerwerkTimer.forEach(clearTimeout); feuerwerkTimer = [];
     blitzSchirm.a = 0; vignette.a = 0; trauma = 0; hitStop = 0; lupeRest = 0; skala = 1;
@@ -710,6 +756,9 @@
     schirmBlitz: schirmBlitz, vignette: setzeVignette,
     knall: function (fn) { knallHook = fn; },
     zurueckSetzen: zurueckSetzen,
-    aktiv: function () { return welt.length + splitterListe.length + schirm.length + raketen.length; }
+    bodenListe: function () { return boden; },
+    splitter3d: function () { return splitter3d; },
+    splitter3dLeeren: function () { splitter3d.length = 0; },
+    aktiv: function () { return welt.length + splitterListe.length + splitter3d.length + schirm.length + raketen.length; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

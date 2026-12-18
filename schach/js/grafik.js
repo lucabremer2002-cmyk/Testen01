@@ -7,9 +7,11 @@
  * Figuren sind aufrechte Sprites (Seitenansicht wie bei echten Figuren), die
  * bei der Draufsicht (2D) flach in die Feldmitte rücken.
  *
- * Das Brett selbst ist eine vorberechnete Textur, die in 10 × 10 Zellen per
- * affinen Dreiecken perspektivisch gezeichnet und zwischengespeichert wird,
- * solange sich die Kamera nicht bewegt.
+ * Mit WebGL2 zeichnet FS.szene3d Brett und Figuren als echte 3D-Modelle auf
+ * eine eigene Leinwand unter dieser; hier bleiben dann nur Funken, Texte und
+ * (in der Draufsicht) die Figurensymbole. Ohne WebGL2 ist das Brett eine
+ * vorberechnete Textur, die in 10 × 10 Zellen per affinen Dreiecken
+ * perspektivisch gezeichnet wird, und die Figuren sind Sprites.
  */
 (function (root) {
   'use strict';
@@ -46,6 +48,10 @@
   var mark = { letzter: null, auswahl: -1, ziele: [], schach: -1, hover: -1, cursor: -1, pfeil: null, pfeil2: null };
   var abzeichen = null;
   var koordinatenAn = true;
+
+  // 3D-Darstellung (WebGL2)
+  var gl3d = false, glCv = null, glDpr = 1, glDprZiel = 1, glDprMax = 0, flach = 0;
+  var messung = { summe: 0, n: 0, gut: 0 };
 
   // ------------------------------------------------------------ Hilfen
 
@@ -136,9 +142,10 @@
     if (Math.abs(parallax.x - ziehX) < 1e-4) { parallax.x = ziehX; }
     if (Math.abs(parallax.y - ziehY) < 1e-4) { parallax.y = ziehY; }
     var yaw = kam.yaw + parallax.x * 0.035;
-    // Hochkant (Handy): steiler von oben schauen, damit das Brett die Höhe besser nutzt
-    var hoch = clamp((H / W - 0.95) / 0.4, 0, 1);
-    var basisPitch = kam.pitch + (PI / 2 - kam.pitch) * 0.35 * hoch;
+    // Hochkant oder kleine Fläche (Handy): steiler von oben schauen – das Brett wird größer
+    // und die Höhe besser genutzt; auf breiten Flächen bleibt der flachere 3D-Blick.
+    var hoch = clamp((H / W - 0.75) / 0.45, 0, 1), klein = clamp((620 - W) / 240, 0, 1);
+    var basisPitch = kam.pitch + (PI / 2 - kam.pitch) * 0.42 * Math.max(hoch * 0.8, klein);
     var pitch = Math.min(PI / 2, basisPitch - parallax.y * 0.025);
     berechneFit(basisPitch);
     basis(yaw, pitch, kam.dist, kam.zx, kam.zy, kam.zz, K);
@@ -771,6 +778,7 @@
         var fall = q < 0.75 ? EASE.ein(q / 0.75) : 1 + Math.sin((q - 0.75) / 0.25 * PI) * 0.06 * (1 - q);
         f.rot = kp.richtung * fall * 1.45;
         f.y = 0;
+        if (q >= 0.75 && !kp.aufgeschlagen) { kp.aufgeschlagen = true; if (kp.aufschlag) { kp.aufschlag(); } }
         if (q >= 1 && !kp.erledigt) { kp.erledigt = true; if (kp.fertig) { kp.fertig(); } }
       }
       // Stauchen und Strecken (gedämpfte Feder)
@@ -789,7 +797,10 @@
       if (f.morph) {
         f.morph.t += dt;
         var mq = clamp(f.morph.t / f.morph.dauer, 0, 1);
-        if (mq >= 0.5 && !f.morph.getauscht) { f.morph.getauscht = true; f.typ = f.morph.neu; f.blitz = 1; f.sy = 1.35; f.sv = 0; }
+        if (mq >= 0.5 && !f.morph.getauscht) {
+          f.morph.getauscht = true; f.typ = f.morph.neu; f.blitz = 1; f.sy = 1.35; f.sv = 0;
+          if (f.morph.beimTausch) { f.morph.beimTausch(); }
+        }
         if (mq >= 1) { f.morph = null; }
       }
       if (f.geist) {
@@ -857,6 +868,7 @@
 
   // Bildschirm-Rechteck einer Figur (für Treffer und Abzeichen)
   function figurRechteck(f) {
+    if (gl3d) { return figurRechteckGL(f); }
     var sp = FS.figuren.sprite(f.typ, f.farbe, themaId);
     var auf = figurAnker(f, _q);
     var m = spriteMass(f, sp, _q.s, auf);
@@ -868,6 +880,11 @@
     var treffer = null, tz = Infinity;
     figuren.forEach(function (f) {
       if (f.weg || f.alpha < 0.5 || (filter && !filter(f))) { return; }
+      if (gl3d) {
+        var z = trifftGL(f, sx, sy);
+        if (z >= 0 && z < tz) { tz = z; treffer = f; }
+        return;
+      }
       var r = figurRechteck(f);
       if (sx < r.x || sx > r.x + r.b || sy < r.y || sy > r.y + r.h) { return; }
       var lx = (sx - r.x) / r.m, ly = (sy - r.y) / r.m;
@@ -918,6 +935,140 @@
     c.restore();
   }
 
+  // ------------------------------------------------------------ 3D (WebGL2)
+
+  function glStart() {
+    if (!FS.szene3d || !FS.modelle || root.FS_OHNE_GL) { return false; }
+    glCv = document.createElement('canvas');
+    glCv.className = 'brett-gl';
+    glCv.setAttribute('aria-hidden', 'true');
+    cv.parentNode.insertBefore(glCv, cv);
+    if (!FS.szene3d.init(glCv, glVerloren)) {
+      glCv.parentNode.removeChild(glCv);
+      glCv = null;
+      return false;
+    }
+    FS.szene3d.koordinaten(koordinatenAn);
+    FS.szene3d.vorbereiten();
+    return true;
+  }
+
+  // Grafikkontext verloren: auf die 2D-Darstellung zurückfallen
+  function glVerloren() {
+    gl3d = false;
+    if (glCv && glCv.parentNode) { glCv.parentNode.removeChild(glCv); }
+    glCv = null;
+    if (FS.effekte && FS.effekte.splitter3dLeeren) { FS.effekte.splitter3dLeeren(); }
+    groesseAnpassen();
+  }
+
+  var MASSE_ERSATZ = [1, 0.3];
+  function masse(f) { return (FS.modelle && FS.modelle.MASSE[f.typ]) || MASSE_ERSATZ; }
+
+  // Treffer auf eine 3D-Figur: Kegelstumpf um die projizierte Achse
+  function trifftGL(f, sx, sy) {
+    var m = masse(f);
+    proj(f.x, f.y, f.z, _q);
+    if (flach > 0.5) {
+      var g = _q.s * 0.47;
+      return Math.abs(sx - _q.x) < g && Math.abs(sy - _q.y) < g ? _q.z : -1;
+    }
+    var x0 = _q.x, y0 = _q.y, s0 = _q.s, z0 = _q.z;
+    proj(f.x, f.y + m[0] * f.sy * (1 - flach), f.z, _p);
+    var vx = _p.x - x0, vy = _p.y - y0, l2 = vx * vx + vy * vy || 1;
+    var t = clamp(((sx - x0) * vx + (sy - y0) * vy) / l2, -0.12, 1);
+    var cx = x0 + vx * Math.max(0, t), cy = y0 + vy * Math.max(0, t);
+    var r = lerp(m[1] * 1.05 * s0, m[1] * 0.62 * _p.s, clamp(t, 0, 1));
+    var dx = sx - cx, dy = sy - cy;
+    return dx * dx + dy * dy <= r * r ? z0 : -1;
+  }
+
+  function figurRechteckGL(f) {
+    var m = masse(f), h = m[0] * f.sy * (1 - flach), r = m[1];
+    var fx = K.Fx, fz = K.Fz, fl = Math.sqrt(fx * fx + fz * fz) || 1;
+    fx /= fl; fz /= fl;
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    var pkte = [[r, 0, 0], [-r, 0, 0], [0, 0, r], [0, 0, -r], [r * 0.6, h, 0], [-r * 0.6, h, 0], [0, h, 0]];
+    pkte.forEach(function (q) {
+      proj(f.x + K.Rx * q[0] + fx * q[2], f.y + q[1], f.z + K.Rz * q[0] + fz * q[2], _p);
+      if (_p.x < minX) { minX = _p.x; } if (_p.x > maxX) { maxX = _p.x; }
+      if (_p.y < minY) { minY = _p.y; } if (_p.y > maxY) { maxY = _p.y; }
+    });
+    proj(f.x, f.y, f.z, _q);
+    if (flach > 0.5) {
+      var g = _q.s;
+      return { x: _q.x - g * 0.42, y: _q.y - g * 0.46, b: g * 0.84, h: g * 0.92, m: _q.s, ax: _q.x, ay: _q.y, z: _q.z };
+    }
+    return { x: minX, y: minY, b: maxX - minX, h: maxY - minY, m: _q.s, ax: _q.x, ay: _q.y, z: _q.z };
+  }
+
+  // Draufsicht: gerenderte Figurenbilder statt flacher Modelle
+  var symbolListe = [];
+  function zeichneSymbole(c, staerke) {
+    symbolListe.length = 0;
+    figuren.forEach(function (f) { if (f.alpha > 0.01) { symbolListe.push(f); } });
+    symbolListe.sort(function (a, b) { return (a.gezogen ? 1 : 0) - (b.gezogen ? 1 : 0) || a.y - b.y; });
+    symbolListe.forEach(function (f) {
+      var bild = FS.szene3d.figurBild(f.typ, f.farbe, themaId);
+      if (!bild) { return; }
+      proj(f.x, f.y, f.z, _p);
+      var g = _p.s * 1.02 * (1 + f.y * 0.18);
+      var hp = masse(f)[0] / 1.4 * g;
+      var basis = 0.957 * g;
+      c.save();
+      c.globalAlpha = f.alpha * staerke;
+      c.translate(_p.x, _p.y);
+      if (f.rot) { c.rotate(f.rot); }
+      c.scale(f.sx, f.sy);
+      var y0 = -(basis - hp / 2);
+      c.drawImage(bild, -g / 2, y0, g, g);
+      if (f.blitz > 0.01) {
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = f.blitz * f.alpha * staerke * 0.7;
+        c.drawImage(bild, -g / 2, y0, g, g);
+      }
+      c.restore();
+    });
+  }
+
+  function zeichneGL() {
+    var auf = aufrecht();
+    flach = 1 - glatt((auf - 0.12) / 0.5);
+    FS.szene3d.zeichne({
+      K: K, W: W, H: H, wackel: wackel, themaId: themaId, T: T, figuren: figuren, mark: mark,
+      zeit: echtZeit, auf: auf, flach: flach,
+      boden: FS.effekte && FS.effekte.bodenListe ? FS.effekte.bodenListe() : null,
+      splitter: FS.effekte && FS.effekte.splitter3d ? FS.effekte.splitter3d() : null
+    });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.translate(W / 2 + wackel.x, H / 2 + wackel.y);
+    ctx.rotate(wackel.rot);
+    ctx.translate(-W / 2, -H / 2);
+    if (flach > 0.01) { zeichneSymbole(ctx, glatt((flach - 0.15) / 0.6)); }
+    var P = G.P;
+    hooks.additiv.forEach(function (fn) { fn(ctx, P); });
+    zeichneAbzeichen(ctx);
+    hooks.overlay.forEach(function (fn) { fn(ctx, P); });
+  }
+
+  // Auflösung an die Leistung anpassen (nur nach unten, mit vorsichtiger Erholung)
+  function qualitaetMessen(dtReal) {
+    if (!gl3d || root.FS_FESTE_QUALITAET || echtZeit < 4 || (root.document && root.document.hidden)) { return; }
+    messung.summe += dtReal; messung.n++;
+    if (messung.summe < 2.5) { return; }
+    var mittel = messung.summe / messung.n;
+    messung.summe = 0; messung.n = 0;
+    if (mittel > 0.03 && glDpr > 1.01) {
+      glDprMax = Math.max(1, glDpr - (glDpr > 2 ? 0.5 : 0.25));
+      messung.gut = 0;
+      groesseAnpassen();
+    } else if (mittel < 0.0175 && glDpr < glDprZiel - 0.01) {
+      if (++messung.gut >= 4) { glDprMax = Math.min(glDprZiel, glDpr + 0.25); messung.gut = 0; groesseAnpassen(); }
+    } else { messung.gut = 0; }
+  }
+
   // ------------------------------------------------------------ Hauptzeichnung
 
   function brettPolygon(c, rand) {
@@ -932,6 +1083,7 @@
 
   var objekte = [];
   function zeichne() {
+    if (gl3d) { zeichneGL(); return; }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
     sichereTextur();
@@ -992,6 +1144,7 @@
     for (var i = 0; i < hooks.bild.length; i++) { hooks.bild[i](dtReal, dt); }
     aktualisiereKamera(dtReal);
     G.P.aufrecht = aufrecht();
+    qualitaetMessen(dtReal);
     aktualisiereFiguren(dt);
     if (FS.effekte) {
       var w = FS.effekte.wackeln(dtReal);
@@ -1003,10 +1156,17 @@
 
   function groesseAnpassen() {
     var r = cv.getBoundingClientRect();
-    dpr = Math.min(2, root.devicePixelRatio || 1);
+    var geraet = root.devicePixelRatio || 1;
+    dpr = Math.min(gl3d ? 3 : 2, geraet);
     W = Math.max(50, r.width); H = Math.max(50, r.height);
     var bw = Math.round(W * dpr), bh = Math.round(H * dpr);
     if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    if (gl3d) {
+      glDprZiel = Math.min(3, Math.max(1, geraet));
+      if (!glDprMax) { glDprMax = glDprZiel; }
+      glDpr = Math.min(glDprZiel, glDprMax);
+      FS.szene3d.groesse(Math.round(W * glDpr), Math.round(H * glDpr));
+    }
     G.P.W = W; G.P.H = H; G.P.dpr = dpr;
     cacheSchluessel = '';
   }
@@ -1023,6 +1183,7 @@
       cv = canvas;
       ctx = cv.getContext('2d');
       T = FS.themen[themaId];
+      gl3d = glStart();
       groesseAnpassen();
       if (root.ResizeObserver) { new root.ResizeObserver(groesseAnpassen).observe(cv); }
       root.addEventListener('resize', groesseAnpassen);
@@ -1055,7 +1216,10 @@
         kam.dist = DIST * (1 + 0.22 * Math.sin(k * PI));
       } : null);
     },
-    koordinaten: function (an) { koordinatenAn = !!an; cacheSchluessel = ''; },
+    koordinaten: function (an) {
+      koordinatenAn = !!an; cacheSchluessel = '';
+      if (FS.szene3d) { FS.szene3d.koordinaten(koordinatenAn); }
+    },
     proj: proj,
     bodenpunkt: bodenpunkt,
     feldUnter: feldUnter,
@@ -1077,6 +1241,8 @@
     echtZeit: function () { return echtZeit; },
     canvas: function () { return cv; },
     groesse: function () { return { W: W, H: H }; },
-    aufrecht: aufrecht
+    aufrecht: aufrecht,
+    gl: function () { return gl3d; },
+    glAufloesung: function () { return gl3d ? glDpr : 0; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

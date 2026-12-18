@@ -57,19 +57,19 @@
   function seiteInfo(c) {
     var T = thema();
     if (!S.konfig) {
-      return c === S.unten ? { avatar: '😎', name: 'Du', unter: 'Bereit für die Arena?', farbe: T.seite.akzent }
-                           : { avatar: '❔', name: 'Gegner wählen', unter: 'im Menü', farbe: T.seite.akzent2 };
+      return c === S.unten ? { avatar: '😎', symbol: 'nutzer', name: 'Du', unter: 'Bereit für die Arena?', farbe: T.seite.akzent }
+                           : { avatar: '❔', symbol: 'chip', name: 'Gegner wählen', unter: 'im Menü', farbe: T.seite.akzent2 };
     }
     if (S.modus === 'ki') {
-      if (c === S.spielerFarbe) { return { avatar: '😎', name: 'Du', unter: farbName(c), farbe: T.seite.akzent }; }
+      if (c === S.spielerFarbe) { return { avatar: '😎', symbol: 'nutzer', name: 'Du', unter: farbName(c), farbe: T.seite.akzent }; }
       var g = S.gegner;
-      return { avatar: g.avatar, name: g.name, unter: 'Stufe ' + g.stufe + ' · ' + g.elo, farbe: g.farbe };
+      return { avatar: g.avatar, figur: g.figur, name: g.name, unter: 'Stufe ' + g.stufe + ' · ' + g.elo, farbe: g.farbe };
     }
     if (S.modus === 'show') {
       var s = S.show[c];
-      return { avatar: s.avatar, name: s.name, unter: farbName(c) + ' · Stufe ' + s.stufe, farbe: s.farbe };
+      return { avatar: s.avatar, figur: s.figur, name: s.name, unter: farbName(c) + ' · Stufe ' + s.stufe, farbe: s.farbe };
     }
-    return { avatar: c === WEISS ? '♔' : '♚', name: farbName(c), unter: 'Spieler ' + (c + 1), farbe: c === WEISS ? '#f4f7fb' : '#a9b2c6' };
+    return { avatar: c === WEISS ? '♔' : '♚', figur: KOENIG, name: farbName(c), unter: 'Spieler ' + (c + 1), farbe: c === WEISS ? '#f4f7fb' : '#a9b2c6' };
   }
 
   function anzeigeKern() { return S.ansicht === null ? K : KA; }
@@ -104,7 +104,7 @@
       var spielLaeuft = S.phase === 'spiel' && !S.ende;
       var amZug = spielLaeuft && K.seite() === c;
       var d = {
-        avatar: info.avatar, name: info.name, unter: info.unter, farbe: info.farbe,
+        avatar: info.avatar, figur: info.figur, figurFarbe: c, symbol: info.symbol, name: info.name, unter: info.unter, farbe: info.farbe,
         amZug: amZug, denkt: amZug && S.kiDenkt,
         uhr: S.uhr ? formatUhr(S.uhr.rest[c]) : null,
         uhrLaeuft: S.uhr && S.uhr.laeuft === c && spielLaeuft,
@@ -167,6 +167,7 @@
     $('btn-remis').disabled = !(mensch && S.zuege.length >= 2);
     $('btn-aufgeben').disabled = !mensch;
     $('btn-ansicht').querySelector('span').textContent = einst.ansicht === '3d' ? '2D' : '3D';
+    FS.symbole.setze($('btn-ansicht'), einst.ansicht === '3d' ? 'flach' : 'wuerfel');
     var keineZuege = !S.zuege.length;
     ['nav-anfang', 'nav-zurueck', 'nav-vor', 'nav-ende'].forEach(function (id) { $(id).disabled = keineZuege; });
     $('ansicht-hinweis').hidden = S.ansicht === null;
@@ -186,7 +187,7 @@
     if (!S.zuege.length) { e.textContent = ''; S.eroeffnung = ''; return; }
     if (n && n.name !== S.eroeffnung) {
       S.eroeffnung = n.name;
-      e.textContent = '📖 ';
+      e.innerHTML = FS.symbole.svg('buch');
       var b = U.el('b', null, n.name);
       e.appendChild(b);
       e.classList.remove('neu');
@@ -210,7 +211,6 @@
     var text = C.spruch(fig, art);
     if (!text) { return null; }
     U.sprich(position(c), fig.name, text);
-    KL.spiele('blase');
     return text;
   }
 
@@ -233,7 +233,6 @@
     if (!e) { return; }
     S.neueErfolge.push(e);
     U.toast(e.symbol, 'Erfolg: ' + e.name, e.text);
-    KL.spiele('erfolg');
     E.sterne(root.innerWidth / 2, 96, 26);
   }
 
@@ -265,7 +264,7 @@
     });
     var f = G.figurAuf(sq);
     if (f) { f.hebeZiel = 0.12; }
-    if (vorher !== sq) { KL.spiele('aufnehmen', KL.panFuer(sq)); }
+    if (vorher !== sq) { KL.spiele('abheben', sq); }
   }
 
   function abwaehlen() {
@@ -276,9 +275,14 @@
     m.auswahl = -1; m.ziele = []; m.hover = -1;
   }
 
+  function zurueckstellenKlang(sq) {
+    var f = sq >= 0 ? G.figurAuf(sq) : null;
+    if (f) { KL.spiele('zurueck', sq, f.typ, 0.08); }
+  }
+
   function versucheZug(von, nach, figur, gezogen) {
     var kandidaten = S.zielZuege.filter(function (m) { return ((m >> 7) & 127) === nach; });
-    if (!kandidaten.length) { KL.spiele('illegal'); return; }
+    if (!kandidaten.length) { return; }
     var f = figur || G.figurAuf(von);
     if (kandidaten.length > 1) {
       var gen = S.gen;
@@ -333,7 +337,7 @@
       return;
     }
     if (S.auswahl >= 0) {
-      if (feld >= 0 && (fremde || G.figurAuf(feld))) { KL.spiele('illegal'); } else { KL.spiele('abwahl'); }
+      zurueckstellenKlang(S.auswahl);
       abwaehlen();
     }
   }
@@ -389,12 +393,12 @@
       if (e.type !== 'pointercancel' && ziel >= 0 && ziel !== z.f.sq && istZiel(ziel) && kannZiehen()) {
         versucheZug(z.f.sq, ziel, z.f, true);
       } else {
-        if (e.type !== 'pointercancel' && ziel >= 0 && ziel !== z.f.sq) { KL.spiele('illegal'); }
-        G.bewege(z.f, z.f.sq, { dauer: 0.2, art: 'gleiten', hoehe: 0.05 });
+        var zf = z.f;
+        G.bewege(zf, zf.sq, { dauer: 0.2, art: 'gleiten', hoehe: 0.05 }).then(function () { KL.spiele('zurueck', zf.sq, zf.typ); });
       }
     } else if (z.warSchon) {
+      zurueckstellenKlang(z.f.sq);
       abwaehlen();
-      KL.spiele('abwahl');
     }
   }
 
@@ -409,7 +413,6 @@
       S.cursor = r * 16 + f;
     }
     G.markierung.cursor = S.cursor;
-    KL.spiele('tick');
   }
 
   function cursorAktion() {
@@ -420,7 +423,6 @@
       if (S.auswahl === sq) { abwaehlen(); } else { auswaehlen(sq); }
       return;
     }
-    if (S.auswahl >= 0) { KL.spiele('illegal'); }
   }
 
   // ------------------------------------------------------------ Züge ausführen
@@ -535,18 +537,18 @@
     if (opfer === f) { opfer = null; }
     if (opfer) { opfer.weg = true; }
     var wert = info.schlag ? WERT[info.opfer & 7] : 0;
-    var pan = KL.panFuer(info.nach);
     var x1 = G.feldX(info.nach), z1 = G.feldZ(info.nach);
+    var fest = st && st.schach ? 1.25 : 1;
 
     if (info.rochade) {
       var kurz = (info.nach & 7) === 6;
       var turmVon = kurz ? info.von + 3 : info.von - 4, turmNach = kurz ? info.von + 1 : info.von - 1;
       var turm = G.figurAuf(turmVon);
-      KL.spiele('rochade');
-      var pK = G.bewege(f, info.nach, opt.gezogen ? { dauer: 0.16, art: 'gleiten', hoehe: 0.05 } : { art: 'gleiten', dauer: 0.5, hoehe: 0.3, spur: true });
-      var pT = turm ? warte(120).then(function () { return G.bewege(turm, turmNach, { art: 'springen', dauer: 0.55, hoehe: 1.4, spur: true }); }) : Promise.resolve();
+      var pK = G.bewege(f, info.nach, opt.gezogen ? { dauer: 0.16, art: 'gleiten', hoehe: 0.05 } : { art: 'gleiten', dauer: 0.5, hoehe: 0.3, spur: true })
+        .then(function () { KL.spiele('rochade', info.nach, KOENIG); });
+      var pT = turm ? warte(120).then(function () { return G.bewege(turm, turmNach, { art: 'springen', dauer: 0.55, hoehe: 1.4, spur: true }); })
+        .then(function () { KL.spiele('rochade', turmNach, TURM); }) : Promise.resolve();
       return Promise.all([pK, pT]).then(function () {
-        KL.spiele('zug', pan, true);
         E.staub(x1, z1, 6);
         E.staub(G.feldX(turmNach), G.feldZ(turmNach), 8);
         E.schockwelle(G.feldX(turmNach), G.feldZ(turmNach), 1.1, T.seite.akzent, 0.45, 0.8);
@@ -570,7 +572,7 @@
         var dx = x1 - vonX, dz = z1 - vonZ, l = Math.sqrt(dx * dx + dz * dz) || 1;
         E.zerbrich(opfer, { x: dx / l, z: dz / l }, wert);
         E.einschlag(x1, z1, wert, (opfer.farbe === WEISS ? T.weiss : T.schwarz).koerper);
-        KL.spiele('schlag', wert, pan);
+        KL.spiele('schlagen', info.nach, f.typ, info.opfer & 7);
         E.trauma(0.2 + wert * 0.05);
         E.hitStop(30 + wert * 12);
         f.sy = 0.72; f.sv = 0;
@@ -582,13 +584,12 @@
         schwebeText(info.nach, '+' + wert, '#ffd54a');
       } else if (opfer) {
         opfer.geist = { t: 0 };
-        KL.spiele('zug', pan);
-        KL.spiele('geist');
+        KL.spiele('setzen', info.nach, f.typ, fest);
         E.staub(x1, z1, 6);
         E.funken(G.feldX(opferFeld), 0.5, G.feldZ(opferFeld), 18, ['#ffffff', '#c8f7ff', T.seite.akzent], 2.5);
         schwebeText(opferFeld, '+1', '#ffd54a');
       } else {
-        KL.spiele('zug', pan, f.typ >= TURM);
+        KL.spiele('setzen', info.nach, f.typ, fest);
         E.staub(x1, z1, f.typ === SPRINGER ? 8 : 5);
         E.schockwelle(x1, z1, 0.75, T.seite.akzent, 0.35, 0.5);
         E.trauma(f.typ === SPRINGER ? 0.07 : 0.03);
@@ -603,7 +604,7 @@
     var T = thema();
     f.morph = { t: 0, dauer: 0.9, neu: info.umw };
     E.lichtsaeule(f.x, f.z, T.seite.akzent2, 1.6);
-    KL.spiele('umwandlung');
+    f.morph.beimTausch = function () { KL.spiele('umwandlung', f.sq, info.umw); };
     setTimeout(function () {
       E.funken(f.x, 0.8, f.z, 46, T.partikel.funken, 6.5);
       E.schockwelle(f.x, f.z, 2.2, T.seite.akzent2, 0.8, 1.4);
@@ -639,7 +640,6 @@
       var angreifer = z.schachVon || [];
       var doppel = angreifer.length >= 2, abzug = angreifer.indexOf(info.nach) < 0 && !info.rochade;
       vorschlag(doppel ? 'Doppelschach!' : (abzug ? 'Abzugsschach!' : 'Schach!'), T.mark.schach, null, 6);
-      KL.spiele('schach');
       var kx = G.feldX(ksq), kz = G.feldZ(ksq);
       E.lichtblitz(kx, kz, T.mark.schach, 1.5, 1.2, 0.8);
       E.schockwelle(kx, kz, 1.7, T.mark.schach, 0.6, 1.2);
@@ -649,18 +649,14 @@
         E.blitzbogen({ x: G.feldX(sq), y: 0.75, z: G.feldZ(sq) }, { x: kx, y: 0.75, z: kz }, T.mark.schach, 0.9);
       });
       if (kf) { kf.blitz = 1; kf.rotV += 6; }
-      KL.spannung(0.8);
-      setTimeout(function () { KL.spannung(0.25); }, 5000);
       kalleArt = doppel ? 'doppelschach' : 'schach';
     }
     if (z.gabel.length >= 2 && !matt) {
       vorschlag('Gabel!', T.seite.akzent, { unter: z.gabel.length + '-fach-Angriff' }, st.schach ? 6.5 : 4.5);
-      KL.spiele('gabel');
       var gx = G.feldX(info.nach), gz = G.feldZ(info.nach);
       z.gabel.forEach(function (sq) {
         E.blitzbogen({ x: gx, y: 0.6, z: gz }, { x: G.feldX(sq), y: 0.6, z: G.feldZ(sq) }, T.seite.akzent, 1.3);
       });
-      KL.spiele('blitz');
       kalleArt = 'gabel';
     }
     if (info.umw) { kalleArt = 'umwandlung'; }
@@ -819,7 +815,6 @@
     if (z.klasse === 'brillant') {
       if (mensch) { erfolg('brillant'); }
       if (einst.bewertung) {
-        KL.spiele('brillant');
         U.callout('Brillant!!', K2.farbe, { unter: 'Was für ein Zug!' });
         var p = G.proj(G.feldX(z.info.nach), 0.8, G.feldZ(z.info.nach), {});
         var r = cv.getBoundingClientRect();
@@ -829,13 +824,10 @@
       kalle('brillant');
     } else if (z.klasse === 'patzer') {
       if (einst.bewertung) {
-        KL.spiele('patzer');
         U.callout('Patzer??', K2.farbe, { groesse: 'klein' });
       }
       if (S.modus === 'ki' && mensch) { sprechen(S.spielerFarbe ^ 1, 'spieler_patzer', 0.85); }
       kalle('patzer');
-    } else if (z.klasse === 'fehler' && einst.bewertung && mensch) {
-      KL.spiele('fehler');
     }
   }
 
@@ -886,8 +878,7 @@
     var s = u.laeuft, vorher = u.rest[s];
     u.rest[s] = Math.max(0, u.rest[s] - dt);
     if (S.mensch[s]) {
-      if (u.rest[s] < 10000 && Math.floor(vorher / 1000) !== Math.floor(u.rest[s] / 1000)) { KL.spiele('tick', u.rest[s] < 5000); }
-      if (vorher > 20000 && u.rest[s] <= 20000) { KL.spiele('zeitknapp'); kalle('zeitnot'); }
+      if (vorher > 20000 && u.rest[s] <= 20000) { kalle('zeitnot'); }
     }
     if (u.rest[s] <= 0) { zeitAbgelaufen(s); }
   }
@@ -921,14 +912,16 @@
     FS.ki.abbrechenKi();
     S.kiDenkt = false;
     uhrStopp();
+    var zurueckFeld = -1;
     if (S.modus === 'ki') {
       while (S.zuege.length) {
         var z = S.zuege.pop();
         K.zurueck();
+        zurueckFeld = z.info.von;
         if (z.farbe === S.spielerFarbe) { break; }
       }
     } else {
-      S.zuege.pop();
+      zurueckFeld = S.zuege.pop().info.von;
       K.zurueck();
     }
     S.stat.zuruecknahmen++;
@@ -940,10 +933,10 @@
     G.abzeichen(-1);
     G.markierung.pfeil = null;
     G.synchronisiere(K.figur, 0.3);
+    if (zurueckFeld >= 0) { KL.spiele('zurueck', zurueckFeld, K.figur(zurueckFeld) & 7, 0.3); }
     var letzter = S.zuege[S.zuege.length - 1];
     G.markierung.letzter = letzter ? [letzter.info.von, letzter.info.nach] : null;
     G.markierung.schach = K.imSchach() ? K.koenigsfeld(K.seite()) : -1;
-    KL.spiele('wusch');
     S.eroeffnung = '';
     eroeffnungAnzeigen();
     if (S.modus === 'ki') { sprechen(S.spielerFarbe ^ 1, 'zuruecknehmen', 0.5); }
@@ -966,7 +959,8 @@
     G.markierung.pfeil = null;
     G.markierung.letzter = ply > 0 ? [S.zuege[ply - 1].info.von, S.zuege[ply - 1].info.nach] : null;
     G.markierung.schach = KA.imSchach() ? KA.koenigsfeld(KA.seite()) : -1;
-    KL.spiele('klick');
+    var klangFeld = ply > 0 ? S.zuege[ply - 1].info.nach : S.zuege[0].info.von;
+    KL.spiele('zurueck', klangFeld, KA.figur(klangFeld) & 7, 0.2);
     aktualisiereAnzeige();
   }
 
@@ -989,7 +983,6 @@
     if (!kannZiehen()) { return; }
     var gen = S.gen, n = S.zuege.length;
     S.stat.tipps++;
-    KL.spiele('blase');
     FS.ki.analysiere(START, uciListe(), { zeit: 700 }).then(function (r) {
       if (gen !== S.gen || n !== S.zuege.length || !r || !r.zug || S.ende) { return; }
       var m = K.zugAusUci(r.zug);
@@ -1006,7 +999,6 @@
     if (S.phase === 'menue') { return; }
     S.unten ^= 1;
     G.blickVon(S.unten, 1.0);
-    KL.spiele('wusch');
     U.schweige();
     aktualisiereAnzeige();
   }
@@ -1014,13 +1006,12 @@
   function ansichtWechseln() {
     einst.ansicht = einst.ansicht === '3d' ? '2d' : '3d';
     wendeEinstellungenAn();
-    KL.spiele('wusch');
   }
 
   function tonWechseln() {
     einst.ton = !einst.ton;
     wendeEinstellungenAn();
-    if (einst.ton) { KL.entsperren(); KL.spiele('klick'); }
+    if (einst.ton) { KL.entsperren(); setTimeout(function () { KL.spiele('zurueck', 0x34, 1); }, 60); }
   }
 
   // ------------------------------------------------------------ Remis und Aufgabe
@@ -1109,10 +1100,8 @@
       E.kanone(0, Hh, -PI / 3, 70);
       E.kanone(W, Hh, -2 * PI / 3, 70);
       E.feuerwerk(9, 4);
-      KL.spiele('sieg');
     } else if (res === 'niederlage') {
       E.konfetti(70, ['#5b6478', '#3d4456', '#8a93a8', '#2b3040']);
-      KL.spiele('niederlage');
     }
     if (e.sieger >= 0) {
       U.karteEffekt(position(e.sieger), 'jubel');
@@ -1132,11 +1121,12 @@
     if (zoom) { G.kameraZu({ zx: kf.x * 0.5, zz: kf.z * 0.5, dist: G.DIST * 0.74 }, 1.5, 'inOut'); }
     setTimeout(function () {
       kf.kipp = {
-        t: 0, dauer: 1.0, richtung: Math.random() < 0.5 ? -1 : 1, fertig: function () {
+        t: 0, dauer: 1.0, richtung: Math.random() < 0.5 ? -1 : 1,
+        aufschlag: function () { KL.spiele('umfallen', ksq, KOENIG); },
+        fertig: function () {
           E.staub(kf.x, kf.z, 16);
           E.schockwelle(kf.x, kf.z, 2.2, T.mark.schach, 0.8, 1.4);
           E.trauma(0.35);
-          KL.spiele('zug', KL.panFuer(ksq), true);
         }
       };
     }, zoom ? 450 : 250);
@@ -1150,8 +1140,6 @@
         E.trauma(0.65);
         E.schirmBlitz('#ffffff', 0.5);
         U.callout('Schachmatt!', T.mark.schach, { groesse: 'riesig' });
-        KL.spiele('schlag', 9, 0);
-        KL.spiele('schach');
         E.zeitlupe(0.3, 1.8);
         H.puls(T.mark.schach, 0.45);
         koenigKippen(e.sieger ^ 1, true);
@@ -1162,14 +1150,12 @@
         var verlierer = e.sieger ^ 1;
         var wer = S.modus === 'ki' && verlierer === S.spielerFarbe ? 'Du gibst auf' : (S.modus === 'show' ? S.show[verlierer].name : farbName(verlierer)) + ' gibt auf';
         U.callout(e.grund === 'zeit' ? 'Zeit!' : 'Aufgegeben!', T.mark.schach, { groesse: 'riesig', unter: e.grund === 'zeit' ? 'Die Uhr ist abgelaufen' : wer });
-        KL.spiele('schach');
         koenigKippen(e.sieger ^ 1, false);
         setTimeout(function () { jubeln(e); }, 900);
         setTimeout(fertig, 2800);
       } else {
         var unter = GRUENDE[e.grund] || '';
         U.callout(e.grund === 'patt' ? 'Patt!' : 'Remis!', T.seite.akzent2, { groesse: 'riesig', unter: e.grund === 'patt' ? 'Unentschieden' : unter });
-        KL.spiele('remis');
         E.schockwelle(0, 0, 6, T.seite.akzent2, 1.2, 2);
         H.puls(T.seite.akzent2, 0.3);
         if (S.modus === 'show') { kalle('remis'); }
@@ -1212,7 +1198,7 @@
 
     var seiten = [WEISS, SCHWARZ].map(function (c) {
       var info = seiteInfo(c);
-      return { name: info.avatar + ' ' + info.name + (info.name !== farbName(c) ? ' (' + farbName(c) + ')' : ''), genauigkeit: einst.bewertung ? genauigkeit(c) : null, klassen: einst.bewertung ? klassenZaehlen(c) : {} };
+      return { name: info.name + (info.name !== farbName(c) ? ' (' + farbName(c) + ')' : ''), genauigkeit: einst.bewertung ? genauigkeit(c) : null, klassen: einst.bewertung ? klassenZaehlen(c) : {} };
     });
     if (S.modus === 'ki' && S.spielerFarbe === SCHWARZ) { seiten.reverse(); }
 
@@ -1234,11 +1220,11 @@
       vollstaendig: S.modus === 'show' && e.grund !== 'urteil'
     });
     neu.forEach(function (x, i) {
-      setTimeout(function () { U.toast(x.symbol, 'Erfolg: ' + x.name, x.text); KL.spiele('erfolg'); }, 600 + i * 700);
+      setTimeout(function () { U.toast(x.symbol, 'Erfolg: ' + x.name, x.text); }, 600 + i * 700);
     });
     U.endeKarte({
       symbol: symbol, titel: titel, sieg: sieg, grund: grund,
-      zitat: S.endZitat ? { avatar: S.endZitat.avatar, text: S.endZitat.text } : null,
+      zitat: S.endZitat ? { avatar: S.endZitat.avatar, figur: S.endZitat.fig.figur, text: S.endZitat.text } : null,
       seiten: seiten, erfolge: S.neueErfolge.concat(neu),
       revanche: S.modus === 'show' ? 'Noch ein Showkampf!' : 'Revanche!'
     });
@@ -1432,7 +1418,6 @@
     G.kameraZu({ yaw: endYaw }, 2.2, 'inOut');
     G.kameraZu({ pitch: pitch }, 2.2, 'inOut');
     G.kameraZu({ dist: G.DIST }, 2.2, 'inOut');
-    KL.spiele('intro');
     G.setzeStellung(K.figur);
     var figs = G.figuren().slice();
     var tiefe = function (f) { return S.unten === WEISS ? -f.z : f.z; };
@@ -1446,7 +1431,7 @@
         G.bewege(f, f.sq, { dauer: 0.5, hoehe: 7 / 4 }).then(function () {
           if (gen !== S.gen) { return; }
           E.staub(f.x, f.z, 4);
-          if (i % 3 === 0) { KL.spiele('aufprall', KL.panFuer(f.sq)); }
+          if (i % 2 === 0) { KL.spiele('aufstellen', f.sq, f.typ); }
           if (f.typ === KOENIG || f.typ === DAME) {
             E.schockwelle(f.x, f.z, 1.3, T.seite.akzent, 0.5, 0.9);
             E.trauma(0.1);
@@ -1502,13 +1487,12 @@
     U.gegnerRaster(einst.gegner, function (id) {
       einst.gegner = id;
       FS.einstellungen.sichere(einst);
-      KL.spiele('klick');
       menueAktualisieren();
     });
-    U.segment('seg-farbe', einst.farbe, function (w) { einst.farbe = w; FS.einstellungen.sichere(einst); KL.spiele('klick'); });
-    U.segment('seg-uhr', einst.uhr, function (w) { einst.uhr = w; FS.einstellungen.sichere(einst); KL.spiele('klick'); });
+    U.segment('seg-farbe', einst.farbe, function (w) { einst.farbe = w; FS.einstellungen.sichere(einst); });
+    U.segment('seg-uhr', einst.uhr, function (w) { einst.uhr = w; FS.einstellungen.sichere(einst); });
     U.themenSegment('seg-thema');
-    U.segment('seg-thema', einst.thema, function (w) { einst.thema = w; wendeEinstellungenAn(); KL.spiele('klick'); });
+    U.segment('seg-thema', einst.thema, function (w) { einst.thema = w; wendeEinstellungenAn(); });
     U.showAuswahl(einst.showWeiss, einst.showSchwarz, function (seite, id) {
       if (seite === 'weiss') { einst.showWeiss = id; } else { einst.showSchwarz = id; }
       FS.einstellungen.sichere(einst);
@@ -1516,7 +1500,7 @@
     $('erfolge-zahl').textContent = FS.erfolge.anzahl() + '/' + FS.erfolge.alle().length;
     var weiter = $('menue-weiter');
     weiter.hidden = !(S.phase === 'spiel' || S.phase === 'intro' || S.phase === 'ende');
-    weiter.textContent = S.phase === 'ende' ? '▶ Zurück zum Brett' : '▶ Partie fortsetzen';
+    weiter.querySelector('span').textContent = S.phase === 'ende' ? 'Zurück zum Brett' : 'Partie fortsetzen';
   }
 
   function oeffneMenue() {
@@ -1560,10 +1544,9 @@
     E.wackelnAn(einst.wackeln);
     H.ruhig(FS.einstellungen.ruhigBevorzugt || einst.effekte === 'dezent');
     KL.ton(einst.ton);
-    KL.musik(einst.musik);
     G.koordinaten(einst.koordinaten);
-    $('btn-ton').textContent = einst.ton ? '🔊' : '🔇';
-    U.segment('seg-thema', einst.thema, function (w) { einst.thema = w; wendeEinstellungenAn(); KL.spiele('klick'); });
+    FS.symbole.setze($('btn-ton'), einst.ton ? 'ton-an' : 'ton-aus');
+    U.segment('seg-thema', einst.thema, function (w) { einst.thema = w; wendeEinstellungenAn(); });
     if ($('einst-thema').childElementCount) {
       U.segment('einst-thema', einst.thema, function (w) { einst.thema = w; wendeEinstellungenAn(); });
       U.segment('einst-ansicht', einst.ansicht, function (w) { einst.ansicht = w; wendeEinstellungenAn(); });
@@ -1588,16 +1571,15 @@
         E.funken(0, 1.2, 0, 50, T.partikel.funken, 7);
         E.schockwelle(0, 0, 4, T.seite.akzent2, 0.8, 1.6);
         E.trauma(0.3);
-        KL.spiele('knall');
       }
     });
-    [['einst-wackeln', 'wackeln'], ['einst-ton', 'ton'], ['einst-musik', 'musik'], ['einst-balken', 'balken'],
+    [['einst-wackeln', 'wackeln'], ['einst-ton', 'ton'], ['einst-balken', 'balken'],
       ['einst-bewertung', 'bewertung'], ['einst-koordinaten', 'koordinaten'], ['einst-autodrehen', 'autoDrehen']].forEach(function (x) {
       var i = $(x[0]);
       i.checked = !!einst[x[1]];
       i.onchange = function () {
         einst[x[1]] = i.checked;
-        if (x[1] === 'musik' || x[1] === 'ton') { KL.entsperren(); }
+        if (x[1] === 'ton') { KL.entsperren(); }
         wendeEinstellungenAn();
       };
     });
@@ -1642,7 +1624,6 @@
       b.addEventListener('click', function () {
         einst.modus = b.getAttribute('data-modus');
         FS.einstellungen.sichere(einst);
-        KL.spiele('klick');
         menueAktualisieren();
       });
     });
@@ -1754,7 +1735,6 @@
     E.init($('fx'));
     H.start($('hintergrund'));
     FS.ki.start();
-    E.knall(function () { KL.spiele('knall'); });
     K.ladeFen(START);
     G.setzeStellung(K.figur);
     verdrahte();

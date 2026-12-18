@@ -131,11 +131,28 @@
 
   // ------------------------------------------------------------ Spielerkarten
 
+  // Avatar: Figur aus dem echten Modell, sonst Liniensymbol, sonst Zeichen
+  function avatarSetzen(a, d, farbeIdx, themaId) {
+    var schl = d.figur ? 'f' + d.figur + ':' + farbeIdx + ':' + themaId : (d.symbol ? 's' + d.symbol : 't' + d.avatar);
+    if (a.getAttribute('data-avatar') === schl) { return; }
+    a.setAttribute('data-avatar', schl);
+    a.textContent = '';
+    a.classList.toggle('mit-figur', !!d.figur);
+    if (d.figur) {
+      var img = el('img');
+      img.alt = '';
+      img.src = FS.figuren.bildUrl(d.figur, farbeIdx, themaId);
+      a.appendChild(img);
+    } else if (d.symbol && FS.symbole) {
+      a.innerHTML = FS.symbole.svg(d.symbol);
+    } else { a.textContent = d.avatar || ''; }
+  }
+
   var geschlagenStand = { oben: '', unten: '' };
   function karte(position, d) {
     var k = $(position === 'oben' ? 'karte-oben' : 'karte-unten');
     k.style.setProperty('--karten-farbe', d.farbe || 'var(--akzent)');
-    k.querySelector('.avatar').textContent = d.avatar;
+    avatarSetzen(k.querySelector('.avatar'), d, d.figurFarbe || 0, d.themaId);
     k.querySelector('.karten-name').textContent = d.name;
     k.querySelector('.karten-unter').textContent = d.unter || '';
     k.classList.toggle('am-zug', !!d.amZug);
@@ -174,6 +191,13 @@
 
   // ------------------------------------------------------------ Zugliste
 
+  // Bewertungszeichen; der Buchzug bekommt ein Liniensymbol statt Emoji
+  function klassenZeichen(kl) {
+    var i = el('i', 'klasse k-' + kl);
+    if (kl === 'buch' && FS.symbole) { i.innerHTML = FS.symbole.svg('buch'); } else { i.textContent = KLASSEN[kl].sym; }
+    return i;
+  }
+
   function zugliste(zuege, aktuell, ersteNummer, weissBeginnt, klick) {
     var ol = $('zugliste');
     ol.textContent = '';
@@ -199,7 +223,7 @@
       b.type = 'button';
       b.appendChild(el('span', null, z.san));
       if (z.klasse && KLASSEN[z.klasse]) {
-        var kl = el('i', 'klasse k-' + z.klasse, KLASSEN[z.klasse].sym);
+        var kl = klassenZeichen(z.klasse);
         kl.title = KLASSEN[z.klasse].name;
         b.appendChild(kl);
       }
@@ -352,7 +376,9 @@
       b.setAttribute('data-id', g.id);
       b.title = g.name + ': ' + g.text;
       var kopf = el('div', 'g-kopf');
-      kopf.appendChild(el('span', 'g-avatar', g.avatar));
+      var ga = el('span', 'g-avatar');
+      avatarSetzen(ga, g, 0, FS.grafik && FS.grafik.thema ? FS.grafik.thema() : 'holz');
+      kopf.appendChild(ga);
       var nk = el('div');
       nk.appendChild(el('div', 'g-name', g.name));
       nk.appendChild(el('div', 'g-sterne', sterne(g.stufe)));
@@ -376,7 +402,7 @@
       var s = $(id);
       if (!s.childElementCount) {
         FS.charaktere.GEGNER.forEach(function (g) {
-          var o = el('option', null, g.avatar + ' ' + g.name);
+          var o = el('option', null, g.name);
           o.value = g.id;
           s.appendChild(o);
         });
@@ -396,7 +422,7 @@
       m.classList.toggle('aktiv', m.getAttribute('data-fuer') === modus);
     });
     $('zeile-uhr').hidden = modus === 'show';
-    $('btn-start').textContent = modus === 'show' ? 'Showkampf starten! 🍿' : 'Los geht’s!';
+    $('btn-start').textContent = modus === 'show' ? 'Showkampf starten' : 'Los geht’s';
   }
 
   // ------------------------------------------------------------ Spielende
@@ -411,7 +437,7 @@
     var z = k.querySelector('.ende-zitat');
     if (d.zitat) {
       z.hidden = false;
-      z.querySelector('.avatar').textContent = d.zitat.avatar;
+      avatarSetzen(z.querySelector('.avatar'), d.zitat, 0, FS.grafik && FS.grafik.thema ? FS.grafik.thema() : 'holz');
       z.querySelector('q').textContent = d.zitat.text;
     } else { z.hidden = true; }
     var w = k.querySelector('.ende-werte');
@@ -431,7 +457,7 @@
       KLASSEN_REIHE.forEach(function (kl) {
         if (!s.klassen[kl]) { return; }
         var sp = el('span');
-        sp.appendChild(el('i', 'klasse k-' + kl, KLASSEN[kl].sym));
+        sp.appendChild(klassenZeichen(kl));
         sp.appendChild(doc.createTextNode('×' + s.klassen[kl]));
         sp.title = KLASSEN[kl].name;
         liste.appendChild(sp);
@@ -471,7 +497,11 @@
     FS.erfolge.alle().forEach(function (e) {
       var hat = FS.erfolge.erreicht(e.id);
       var d = el('div', 'erfolg' + (hat ? '' : ' gesperrt'));
-      d.appendChild(el('div', 'e-symbol', hat ? e.symbol : '🔒'));
+      var sy = el('div', 'e-symbol', hat ? e.symbol : '');
+      if (!hat) {
+        if (FS.symbole) { sy.innerHTML = FS.symbole.svg('schloss'); } else { sy.textContent = '🔒'; }
+      }
+      d.appendChild(sy);
       var t = el('div');
       t.appendChild(el('div', 'e-name', e.name));
       t.appendChild(el('div', 'e-text', e.text));

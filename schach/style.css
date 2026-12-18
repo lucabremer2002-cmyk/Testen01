@@ -250,6 +250,15 @@ button:disabled { opacity: 0.35; cursor: default !important; }
   cursor: default;
   border-radius: 12px;
 }
+#brett-huelle .brett-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  border-radius: 12px;
+}
 #brett.zeigt { cursor: pointer; }
 #brett.greift { cursor: grabbing; }
 
@@ -539,7 +548,7 @@ button:disabled { opacity: 0.35; cursor: default !important; }
 .modus-inhalt.aktiv { display: block; animation: einblenden 0.3s ease-out; }
 .modus-text { opacity: 0.85; line-height: 1.5; margin: 6px 2px 12px; }
 
-.gegner-raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 6px; }
+.gegner-raster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 6px; }
 .gegner {
   --g: var(--akzent);
   position: relative;
@@ -555,7 +564,8 @@ button:disabled { opacity: 0.35; cursor: default !important; }
 .gegner.aktiv { border-color: var(--g); background: rgba(255, 255, 255, 0.1); box-shadow: 0 0 0 1px var(--g), 0 0 26px -6px var(--g); }
 .g-kopf { display: flex; align-items: center; gap: 8px; }
 .g-avatar { font-size: 30px; line-height: 1; }
-.g-name { font-weight: 800; font-size: 15px; line-height: 1.15; }
+.g-kopf > div { min-width: 0; }
+.g-name { font-weight: 800; font-size: 15px; line-height: 1.15; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
 .g-sterne { color: var(--g); font-size: 12px; letter-spacing: 1px; }
 .g-text { font-size: 12px; opacity: 0.76; margin-top: 6px; line-height: 1.35; }
 .g-bilanz { font-size: 11px; opacity: 0.72; margin-top: 6px; }
@@ -670,6 +680,7 @@ button:disabled { opacity: 0.35; cursor: default !important; }
 .erfolge-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
 .erfolg { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 13px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--rand); }
 .erfolg .e-symbol { font-size: 26px; width: 40px; text-align: center; flex: none; }
+.erfolg .e-symbol svg.sym { width: 22px; height: 22px; opacity: 0.75; vertical-align: middle; }
 .erfolg.gesperrt { opacity: 0.45; filter: grayscale(1); }
 .erfolg .e-name { font-weight: 800; font-size: 14px; }
 .erfolg .e-text { font-size: 12px; opacity: 0.78; }
@@ -803,8 +814,12 @@ button:disabled { opacity: 0.35; cursor: default !important; }
   .eroeffnung { order: 3; flex: 1 0 100%; font-size: 12px; line-height: 16px; min-height: 16px; }
   .logo-figur { display: none; }
   .ebene-karte { padding: 20px 16px; border-radius: 22px; }
-  .gegner-raster { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .gegner-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .g-text { display: none; }
+  .gegner { padding: 9px; }
+  .g-kopf { gap: 7px; }
+  .g-name { font-size: 14px; }
+  .g-sterne { font-size: 11px; letter-spacing: 0; }
   .tabs button { padding: 9px 4px; font-size: 13px; }
   .segment button { padding: 6px 9px; font-size: 13px; }
   .gross-knopf { font-size: 19px; padding: 13px; }
@@ -822,4 +837,61 @@ button:disabled { opacity: 0.35; cursor: default !important; }
 @media (prefers-reduced-motion: reduce) {
   .titel-funken, .ende-symbol, .denkt i { animation: none; }
   .callout { animation-duration: 1.2s; }
+}
+
+/* ------------------------------------------------------------ Symbole und Avatare */
+
+svg.sym {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.22em;
+}
+.rund { color: var(--text); }
+.rund svg.sym { width: 20px; height: 20px; }
+.steuerung button svg.sym { width: 22px; height: 22px; }
+.navigation button { display: grid; place-items: center; color: var(--text); }
+.navigation button svg.sym { width: 18px; height: 18px; }
+.schliessen { display: grid; place-items: center; color: var(--text); }
+.schliessen svg.sym { width: 18px; height: 18px; }
+.tabs button, .menue-fuss button, .ende-knoepfe button, .segment button[data-symbol] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.tabs button svg.sym { width: 19px; height: 19px; }
+.eroeffnung svg.sym { width: 16px; height: 16px; margin-right: 6px; color: var(--akzent); vertical-align: -3px; }
+
+.logo b { text-shadow: none; }
+.logo-figur { color: var(--akzent); text-shadow: none; vertical-align: -3px; }
+.logo-figur svg.sym { width: 24px; height: 24px; }
+
+.avatar { color: var(--karten-farbe, var(--akzent)); overflow: hidden; }
+.avatar svg.sym { width: 58%; height: 58%; stroke-width: 1.6; }
+.avatar.mit-figur {
+  background: radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.05) 74%);
+}
+.klasse svg.sym { width: 13px; height: 13px; stroke-width: 2; vertical-align: -2px; }
+.avatar img, .g-avatar img { width: 92%; height: 92%; object-fit: contain; display: block; transform: translateY(4%); }
+.g-avatar {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 13px;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02) 72%);
+  border: 1px solid color-mix(in srgb, var(--g) 55%, transparent);
+  overflow: hidden;
+}
+
+/* Handy: kleinere Avatar-Kachel (steht hinter der Grundregel, damit sie gewinnt) */
+@media (max-width: 560px) {
+  .g-avatar { width: 40px; height: 40px; border-radius: 11px; }
 }

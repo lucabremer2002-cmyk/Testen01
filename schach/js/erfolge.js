@@ -26,14 +26,20 @@
   try { ruhigBevorzugt = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { ruhigBevorzugt = false; }
 
   var STANDARD = {
-    thema: 'neon', ansicht: '3d', effekte: ruhigBevorzugt ? 'dezent' : 'normal', wackeln: !ruhigBevorzugt,
-    ton: true, musik: false, balken: true, bewertung: true, koordinaten: true, autoDrehen: true,
+    thema: 'holz', ansicht: '3d', effekte: ruhigBevorzugt ? 'dezent' : 'normal', wackeln: !ruhigBevorzugt,
+    ton: true, balken: true, bewertung: true, koordinaten: true, autoDrehen: true,
     modus: 'ki', gegner: 'bernd', farbe: 'weiss', uhr: 'ohne', showWeiss: 'rudi', showSchwarz: 'dagmar'
   };
 
+  // Stand 2: Holz ist jetzt die Grundeinstellung (echte 3D-Figuren); wer noch die
+  // alte Vorgabe „Neon“ gespeichert hat, wechselt einmalig mit.
+  var STAND = 2;
+
   function ladeEinstellungen() {
     var e = speicher.lade('einstellungen', {}), r = {};
+    if (e && typeof e === 'object' && (e.stand || 1) < STAND && e.thema === 'neon') { e.thema = 'holz'; }
     Object.keys(STANDARD).forEach(function (k) { r[k] = (e && e[k] !== undefined) ? e[k] : STANDARD[k]; });
+    r.stand = STAND;
     return r;
   }
 

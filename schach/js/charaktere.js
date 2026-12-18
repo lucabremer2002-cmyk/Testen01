@@ -9,7 +9,7 @@
 
   var GEGNER = [
     {
-      id: 'bernd', name: 'Bauer Bernd', avatar: '🚜', farbe: '#7cc66a', stufe: 1, elo: '≈ 400',
+      id: 'bernd', figur: 1, name: 'Bauer Bernd', avatar: '🚜', farbe: '#7cc66a', stufe: 1, elo: '≈ 400',
       text: 'Spielt seit gestern. Verwechselt gern mal Läufer und Springer.',
       suche: { einzeln: true, tiefe: 1, rauschen: 230, zufall: 0.18 }, buch: false, denkzeit: [500, 1100],
       sprueche: {
@@ -34,7 +34,7 @@
       }
     },
     {
-      id: 'lisa', name: 'Lisa Läufer', avatar: '👟', farbe: '#f59e0b', stufe: 2, elo: '≈ 800',
+      id: 'lisa', figur: 3, name: 'Lisa Läufer', avatar: '👟', farbe: '#f59e0b', stufe: 2, elo: '≈ 800',
       text: 'Immer in Bewegung, liebt Diagonalen und schnelle Angriffe.',
       suche: { einzeln: true, tiefe: 2, rauschen: 85, zufall: 0.04 }, buch: true, buchZufall: 1, denkzeit: [450, 900],
       sprueche: {
@@ -59,7 +59,7 @@
       }
     },
     {
-      id: 'rudi', name: 'Ritter Rudi', avatar: '🐴', farbe: '#60a5fa', stufe: 3, elo: '≈ 1200',
+      id: 'rudi', figur: 2, name: 'Ritter Rudi', avatar: '🐴', farbe: '#60a5fa', stufe: 3, elo: '≈ 1200',
       text: 'Edel, mutig und ein bisschen altmodisch. Springt gern um die Ecke.',
       suche: { einzeln: true, tiefe: 3, rauschen: 32 }, buch: true, buchZufall: 1, denkzeit: [600, 1100],
       sprueche: {
@@ -84,7 +84,7 @@
       }
     },
     {
-      id: 'theo', name: 'Theo Turm', avatar: '🏰', farbe: '#a78bfa', stufe: 4, elo: '≈ 1500',
+      id: 'theo', figur: 4, name: 'Theo Turm', avatar: '🏰', farbe: '#a78bfa', stufe: 4, elo: '≈ 1500',
       text: 'Wortkarg und felsenfest. Wer seine Mauer knacken will, braucht Geduld.',
       suche: { zeit: 450, tiefe: 5 }, buch: true, buchZufall: 0.7, denkzeit: [500, 900],
       sprueche: {
@@ -109,7 +109,7 @@
       }
     },
     {
-      id: 'dagmar', name: 'Dame Dagmar', avatar: '👑', farbe: '#f472b6', stufe: 5, elo: '≈ 1800',
+      id: 'dagmar', figur: 5, name: 'Dame Dagmar', avatar: '👑', farbe: '#f472b6', stufe: 5, elo: '≈ 1800',
       text: 'Elegant, scharfzüngig und gefährlich. Unterschätzt sie nicht.',
       suche: { zeit: 1100 }, buch: true, buchZufall: 0.5, denkzeit: [400, 700],
       sprueche: {
@@ -134,7 +134,7 @@
       }
     },
     {
-      id: 'robo', name: 'Schachomat 3000', avatar: '🤖', farbe: '#22d3ee', stufe: 6, elo: '≈ 2100',
+      id: 'robo', figur: 6, name: 'Schachomat 3000', avatar: '🤖', farbe: '#22d3ee', stufe: 6, elo: '≈ 2100',
       text: 'Rechnet Millionen Stellungen pro Sekunde. Hat noch nie gelächelt.',
       suche: { zeit: 2600 }, buch: true, buchZufall: 0.3, denkzeit: [300, 500],
       sprueche: {

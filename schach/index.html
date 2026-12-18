@@ -13,13 +13,13 @@
 
   <div id="app">
     <header id="kopf">
-      <button id="btn-logo" class="logo" title="Hauptmenü"><span class="logo-figur">♞</span>Funken<b>schach</b></button>
+      <button id="btn-logo" class="logo" title="Hauptmenü"><span class="logo-figur" data-symbol="springer" aria-hidden="true"></span>Funken<b>schach</b></button>
       <div id="eroeffnung" class="eroeffnung" aria-live="polite"></div>
       <nav class="kopf-knoepfe">
-        <button id="btn-ton" class="rund" title="Ton an/aus (M)" aria-label="Ton an oder aus">🔊</button>
-        <button id="btn-erfolge" class="rund" title="Erfolge" aria-label="Erfolge">🏆</button>
-        <button id="btn-einstellungen" class="rund" title="Einstellungen" aria-label="Einstellungen">⚙️</button>
-        <button id="btn-menue" class="rund" title="Menü (Esc)" aria-label="Menü">☰</button>
+        <button id="btn-ton" class="rund" data-symbol="ton-an" title="Brettgeräusche an/aus (M)" aria-label="Brettgeräusche an oder aus"></button>
+        <button id="btn-erfolge" class="rund" data-symbol="pokal" title="Erfolge" aria-label="Erfolge"></button>
+        <button id="btn-einstellungen" class="rund" data-symbol="zahnrad" title="Einstellungen" aria-label="Einstellungen"></button>
+        <button id="btn-menue" class="rund" data-symbol="menue" title="Menü (Esc)" aria-label="Menü"></button>
       </nav>
     </header>
 
@@ -49,7 +49,7 @@
             <div class="umwandlung-titel">Umwandeln in …</div>
             <div class="umwandlung-wahl"></div>
           </div>
-          <div id="ansicht-hinweis" class="ansicht-hinweis" hidden>Ansicht der Partie · <button id="btn-live">Zurück zur Stellung ▶▶</button></div>
+          <div id="ansicht-hinweis" class="ansicht-hinweis" hidden>Ansicht der Partie · <button id="btn-live">Zurück zur Stellung</button></div>
         </div>
       </div>
 
@@ -73,19 +73,19 @@
           </div>
           <ol id="zugliste" class="zugliste"></ol>
           <div class="navigation">
-            <button id="nav-anfang" title="Zum Anfang (Pos1)" aria-label="Zum Anfang">⏮</button>
-            <button id="nav-zurueck" title="Einen Zug zurück (Bild auf)" aria-label="Einen Zug zurück">◀</button>
-            <button id="nav-vor" title="Einen Zug vor (Bild ab)" aria-label="Einen Zug vor">▶</button>
-            <button id="nav-ende" title="Zur aktuellen Stellung (Ende)" aria-label="Zur aktuellen Stellung">⏭</button>
+            <button id="nav-anfang" data-symbol="anfang" title="Zum Anfang (Pos1)" aria-label="Zum Anfang"></button>
+            <button id="nav-zurueck" data-symbol="links" title="Einen Zug zurück (Bild auf)" aria-label="Einen Zug zurück"></button>
+            <button id="nav-vor" data-symbol="rechts" title="Einen Zug vor (Bild ab)" aria-label="Einen Zug vor"></button>
+            <button id="nav-ende" data-symbol="ende" title="Zur aktuellen Stellung (Ende)" aria-label="Zur aktuellen Stellung"></button>
           </div>
         </div>
         <div class="steuerung">
-          <button id="btn-hinweis" title="Tipp anzeigen (H)">💡<span>Tipp</span></button>
-          <button id="btn-zurueck" title="Zug zurücknehmen (U)">↶<span>Zurück</span></button>
-          <button id="btn-drehen" title="Brett drehen (F)">⟲<span>Drehen</span></button>
-          <button id="btn-ansicht" title="3D/2D umschalten (V)">🎥<span>2D</span></button>
-          <button id="btn-remis" title="Remis anbieten">½<span>Remis</span></button>
-          <button id="btn-aufgeben" title="Aufgeben">🏳️<span>Aufgeben</span></button>
+          <button id="btn-hinweis" data-symbol="tipp" title="Tipp anzeigen (H)"><span>Tipp</span></button>
+          <button id="btn-zurueck" data-symbol="zurueck" title="Zug zurücknehmen (U)"><span>Zurück</span></button>
+          <button id="btn-drehen" data-symbol="drehen" title="Brett drehen (F)"><span>Drehen</span></button>
+          <button id="btn-ansicht" data-symbol="flach" title="3D/2D umschalten (V)"><span>2D</span></button>
+          <button id="btn-remis" data-symbol="remis" title="Remis anbieten"><span>Remis</span></button>
+          <button id="btn-aufgeben" data-symbol="flagge" title="Aufgeben"><span>Aufgeben</span></button>
         </div>
       </section>
     </main>
@@ -97,12 +97,12 @@
   <div id="menue" class="ebene" role="dialog" aria-modal="true" aria-labelledby="menue-titel">
     <div class="ebene-karte menue-karte">
       <h1 id="menue-titel" class="titel"><span class="titel-funken">Funken</span><span class="titel-schach">schach</span></h1>
-      <p class="slogan">Schach mit Wumms – Funken, Splitter, Zeitlupe und Feuerwerk inklusive.</p>
+      <p class="slogan">Echtes Holz, echte Figuren – und ein bisschen Feuerwerk.</p>
 
       <div class="tabs" role="tablist">
-        <button role="tab" data-modus="ki">🤖 Gegen KI</button>
-        <button role="tab" data-modus="zwei">👥 Zu zweit</button>
-        <button role="tab" data-modus="show">🍿 Showkampf</button>
+        <button role="tab" data-modus="ki" data-symbol="chip"><span>Gegen KI</span></button>
+        <button role="tab" data-modus="zwei" data-symbol="personen"><span>Zu zweit</span></button>
+        <button role="tab" data-modus="show" data-symbol="buehne"><span>Showkampf</span></button>
       </div>
 
       <div class="modus-inhalt" data-fuer="ki">
@@ -111,18 +111,18 @@
           <span class="option-name">Deine Farbe</span>
           <div class="segment" id="seg-farbe">
             <button data-wert="weiss">♔ Weiß</button>
-            <button data-wert="zufall">🎲 Zufall</button>
+            <button data-wert="zufall" data-symbol="zufall"><span>Zufall</span></button>
             <button data-wert="schwarz">♚ Schwarz</button>
           </div>
         </div>
       </div>
 
       <div class="modus-inhalt" data-fuer="zwei">
-        <p class="modus-text">Zwei Spieler an einem Gerät. Das Brett dreht sich nach jedem Zug zur Seite, die am Zug ist. Kommentator Kalle 🎤 ist live dabei!</p>
+        <p class="modus-text">Zwei Spieler an einem Gerät. Das Brett dreht sich nach jedem Zug zur Seite, die am Zug ist. Kommentator Kalle ist live dabei!</p>
       </div>
 
       <div class="modus-inhalt" data-fuer="show">
-        <p class="modus-text">Lehn dich zurück: Zwei KI-Gegner kämpfen gegeneinander, Kalle 🎤 kommentiert.</p>
+        <p class="modus-text">Lehn dich zurück: Zwei KI-Gegner kämpfen gegeneinander, Kalle kommentiert.</p>
         <div class="show-wahl">
           <label>Weiß <select id="show-weiss"></select></label>
           <span class="vs">VS</span>
@@ -148,9 +148,9 @@
       <button id="btn-start" class="gross-knopf">Los geht’s!</button>
 
       <div class="menue-fuss">
-        <button id="menue-weiter" hidden>▶ Partie fortsetzen</button>
-        <button id="menue-erfolge">🏆 Erfolge <b id="erfolge-zahl"></b></button>
-        <button id="menue-einstellungen">⚙️ Einstellungen</button>
+        <button id="menue-weiter" data-symbol="weiter" hidden><span>Partie fortsetzen</span></button>
+        <button id="menue-erfolge" data-symbol="pokal"><span>Erfolge</span> <b id="erfolge-zahl"></b></button>
+        <button id="menue-einstellungen" data-symbol="zahnrad"><span>Einstellungen</span></button>
       </div>
     </div>
   </div>
@@ -166,9 +166,9 @@
       <div class="ende-erfolge"></div>
       <div class="ende-knoepfe">
         <button id="btn-revanche" class="gross-knopf">Revanche</button>
-        <button id="btn-ansehen">🔍 Partie ansehen</button>
-        <button id="btn-pgn">📋 PGN kopieren</button>
-        <button id="btn-zum-menue">☰ Menü</button>
+        <button id="btn-ansehen" data-symbol="lupe"><span>Partie ansehen</span></button>
+        <button id="btn-pgn" data-symbol="kopieren"><span>PGN kopieren</span></button>
+        <button id="btn-zum-menue" data-symbol="menue"><span>Menü</span></button>
       </div>
     </div>
   </div>
@@ -176,17 +176,16 @@
   <!-- Einstellungen -->
   <div id="dlg-einstellungen" class="ebene" role="dialog" aria-modal="true" aria-labelledby="einst-titel">
     <div class="ebene-karte dialog-karte">
-      <button class="schliessen" data-schliesst aria-label="Schließen">✕</button>
+      <button class="schliessen" data-schliesst data-symbol="schliessen" aria-label="Schließen"></button>
       <h2 id="einst-titel">Einstellungen</h2>
       <div class="einstellungen">
         <div class="option-zeile"><span class="option-name">Arena</span><div class="segment" id="einst-thema"></div></div>
         <div class="option-zeile"><span class="option-name">Ansicht</span>
-          <div class="segment" id="einst-ansicht"><button data-wert="3d">🎥 3D</button><button data-wert="2d">▦ 2D</button></div></div>
+          <div class="segment" id="einst-ansicht"><button data-wert="3d" data-symbol="wuerfel"><span>3D</span></button><button data-wert="2d" data-symbol="flach"><span>2D</span></button></div></div>
         <div class="option-zeile"><span class="option-name">Effekte</span>
-          <div class="segment" id="einst-effekte"><button data-wert="dezent">Dezent</button><button data-wert="normal">Normal</button><button data-wert="episch">Episch 🔥</button></div></div>
+          <div class="segment" id="einst-effekte"><button data-wert="dezent">Dezent</button><button data-wert="normal">Normal</button><button data-wert="episch">Episch</button></div></div>
         <label class="schalter"><input type="checkbox" id="einst-wackeln"><span>Kamerawackeln</span></label>
-        <label class="schalter"><input type="checkbox" id="einst-ton"><span>Soundeffekte</span></label>
-        <label class="schalter"><input type="checkbox" id="einst-musik"><span>Hintergrundmusik</span></label>
+        <label class="schalter"><input type="checkbox" id="einst-ton"><span>Brettgeräusche</span></label>
         <label class="schalter"><input type="checkbox" id="einst-balken"><span>Bewertungsbalken</span></label>
         <label class="schalter"><input type="checkbox" id="einst-bewertung"><span>Zugbewertung (!!, ?, ??)</span></label>
         <label class="schalter"><input type="checkbox" id="einst-koordinaten"><span>Koordinaten</span></label>
@@ -213,7 +212,7 @@
   <!-- Erfolge -->
   <div id="dlg-erfolge" class="ebene" role="dialog" aria-modal="true" aria-labelledby="erfolge-titel">
     <div class="ebene-karte dialog-karte breit">
-      <button class="schliessen" data-schliesst aria-label="Schließen">✕</button>
+      <button class="schliessen" data-schliesst data-symbol="schliessen" aria-label="Schließen"></button>
       <h2 id="erfolge-titel">Erfolge</h2>
       <div id="statistik" class="statistik"></div>
       <div id="erfolge-raster" class="erfolge-raster"></div>
@@ -232,10 +231,13 @@
 
   <noscript><p class="noscript">Funkenschach braucht JavaScript.</p></noscript>
 
+  <script src="js/symbole.js"></script>
   <script src="js/kern.js"></script>
   <script src="js/eroeffnungen.js"></script>
   <script src="js/themen.js"></script>
   <script src="js/figuren.js"></script>
+  <script src="js/modelle.js"></script>
+  <script src="js/szene3d.js"></script>
   <script src="js/grafik.js"></script>
   <script src="js/effekte.js"></script>
   <script src="js/hintergrund.js"></script>

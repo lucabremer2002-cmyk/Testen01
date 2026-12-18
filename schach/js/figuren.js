@@ -360,6 +360,11 @@
   var bildCache = {};
   // Kleines Bild (data-URL) für Menüs und die Liste geschlagener Figuren
   function bildUrl(typ, farbe, themaId) {
+    // Mit 3D-Darstellung: Bild aus dem echten Modell
+    if (FS.szene3d && FS.szene3d.aktiv() && FS.grafik && FS.grafik.gl && FS.grafik.gl()) {
+      var url = FS.szene3d.bildUrl(typ, farbe, themaId);
+      if (url) { return url; }
+    }
     var schluessel = themaId + ':' + farbe + ':' + typ;
     if (!bildCache[schluessel]) {
       var sp = sprite(typ, farbe, themaId);
